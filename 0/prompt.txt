@@ -1,0 +1,11 @@
+Round 2, from the director. Same folder, same branch, one commit per item, no AI co-author lines. First run `git merge --ff-only main` if it works, or `git rebase main`, so you have the 3D graph. A mock judge and a code reviewer read the repo; these are their points about the documents. Check each one before you write it.
+
+1. data/REDACTED.md names commit e78ecf5, which nobody can find. The work is in 706de66, and the checkpoint itself is attached to 5407bf5, the commit made 8 seconds earlier in the same session. Its full transcript holds the whole decision, including the command that made the memory commit (`entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full`). State that plainly. Check that the two quotes in the file are in the transcript word for word.
+2. README: add a short section "Built with Entire" that names the decision checkpoint, gives the one command that opens it, and says in three or four sentences what was tried, learned and changed. Add a short project summary near the top if the current opening does not already do that job. Keep the README under 1,600 words: cut something weaker to make room.
+3. CLAUDE.md is public. Make every line in it true of the code today: an appeal is one request with a reason and not a vote of the room, there is no reset command, and it must not promise files that do not exist. A session on another machine is building court/mcp_server.py now; leave its line out and I will add it when it is merged.
+4. Remove judge.md and .claude/handoffs/commit-court-build.md from the repo with git rm: both are stale planning notes. Remove any link to them.
+5. docs/SECURITY.md arrives from another branch. Link to it from the README in one line: scanned with Snyk, results there.
+6. In docs/DEMO.md, the kill must wait until the screen says the case is entered. Say it in the script, and say what happens if somebody kills too early: the vote may have to be held again. Also use the words "follows the link in the graph" for how the judge finds the case, because that is what the code does.
+7. docs/SUBMISSION.md: the public address is https://commit-court.vercel.app. Leave clearly marked gaps for the measured times and for anything not merged yet.
+
+Do not touch court/, web/, server.py or tests/. Stop by 3:30 PM PT. Finish with a list of every gap that still needs a fact from me.
