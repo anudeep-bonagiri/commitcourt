@@ -112,7 +112,7 @@
   function fit(box) {
     const t = box.querySelector(".words");
     if (!t || !box.offsetHeight) return;
-    for (let s = 28; s >= 17; s--) {
+    for (let s = 24; s >= 18; s--) {
       t.style.fontSize = `${s}px`;
       if (t.scrollHeight <= t.clientHeight + 1) break;
     }

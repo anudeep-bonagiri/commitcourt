@@ -254,9 +254,9 @@
 
   function paddle(guilty) {
     const s = svg("svg", { viewBox: "0 0 78 62", class: "paddle", "aria-hidden": "true" });
-    rect(s, 35, 36, 8, 26, "#d9b98a");
-    rect(s, 1, 1, 76, 40, "#fff", guilty ? 3 : 18);
-    rect(s, 3, 3, 72, 36, guilty ? "#b3261e" : "#17674a", guilty ? 2 : 16);
+    rect(s, 35, 36, 8, 26, "#d9b98a", 3);
+    rect(s, 1, 1, 76, 40, "#fff", guilty ? 10 : 20);
+    rect(s, 3, 3, 72, 36, guilty ? "#b3261e" : "#17674a", guilty ? 8 : 18);
     const words = guilty ? [["GUILTY", 26, 17]] : [["NOT", 18, 14], ["GUILTY", 33, 14]];
     for (const [t, y, size] of words) {
       const n = svg("text", { x: 39, y, fill: "#fff", "font-size": size, "font-weight": 800, "text-anchor": "middle" }, s);
