@@ -1,9 +1,11 @@
 """Run one step of the court in its own process, with the STUB model. Prints JSON.
 
-Usage: court_process.py load | try SHA [GUILTY NOT_GUILTY] | cases
+Usage: court_process.py load | try SHA [GUILTY NOT_GUILTY] | cases | notes
+       court_process.py appeal N | expunge N | weight N | crash SHA | finish
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -11,7 +13,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from court import cases, docket, memory  # noqa: E402
+from court import cases, docket, memory, sdk  # noqa: E402
 from court.trial import DONE, Courtroom  # noqa: E402
 from tests import stub_model  # noqa: E402
 
@@ -45,6 +47,23 @@ def main() -> None:
     elif command == "try":
         votes = [int(value) for value in rest[1:]]
         out = hold_trial(Courtroom(), rest[0], *votes).model_dump()
+    elif command == "appeal":
+        out = sdk.appeal(int(rest[0]), "STUB reason").model_dump()
+    elif command == "expunge":
+        out = sdk.expunge(int(rest[0]))
+    elif command == "weight":
+        out = memory.graph().nodes[cases.case_node(int(rest[0])).id]["feedback_weight"]
+    elif command == "crash":
+        # Die while the verdict is being written: the case node never gets there.
+        cases._enter_case = lambda *_: os._exit(9)
+        hold_trial(Courtroom(), rest[0], 3, 0)
+    elif command == "finish":
+        out = cases.finish_pending()
+    elif command == "notes":
+        out = {side: [hit.text for hit in memory.recall("STUB speech", [node_set], 10)]
+               for side, node_set in cases.NOTES.items()}  # fmt: skip
+        out["open"] = [hit.text for hit in memory.recall(
+            "STUB speech", [cases.LAW, cases.PRECEDENT, cases.EVIDENCE], 50)]  # fmt: skip
     else:
         out = [case.model_dump() for case in cases.from_graph(memory.graph())]
     print("RESULT " + json.dumps(out))
