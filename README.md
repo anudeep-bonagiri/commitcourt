@@ -39,8 +39,6 @@ Some details, for people who know Cognee:
 
 To see it fail without memory, start the server with `COURT_RECALL=off` and arraign a commit. `tests/test_cognee_off.py` checks the same thing.
 
-The code for all of this is in `court/memory.py`, `court/cases.py` and `court/sdk.py`.
-
 ## Built with Entire
 
 We built the court with Claude Code, in sessions tracked by Entire. One decision shows how. Its checkpoint is `01M9XX81DC00DHPSRD626BM9GR`, and this opens it:
@@ -56,7 +54,7 @@ Entire is also part of the product:
 - **As evidence.** For each commit on trial, the court runs `entire checkpoint explain` and stores the author's prompt next to the diff. The lawyers can compare what was asked with what was changed.
 - **To explain itself.** The decision above is saved in `data/` and loaded into Cognee. "Ask the clerk" answers from it and names the checkpoint.
 
-Some commits have no checkpoint, including the first import of the plan and sample data (`f4f99ba`).
+Some commits have no checkpoint, including the first import (`f4f99ba`).
 
 ## Run it
 
@@ -99,8 +97,7 @@ The server listens only on your own computer unless you change `COURT_HOST`. Bef
 
 - With neither `COURT_PRESENTER_KEY` nor `COURT_PROXY_SECRET` set, the court treats this as local development and blocks nobody. The spending limits still apply.
 - If `COURT_PROXY_SECRET` is set, the server only answers requests that carry that secret, and the server refuses to start unless the presenter key has 16 characters or more.
-- A vote belongs to a browser, through a signed cookie. Someone who clears their cookies can vote again. This is for a room of people, not for an election.
-- There are limits on votes, clerk questions and wrong keys. The defaults are in `court/guard.py`.
+- A vote belongs to a browser, through a signed cookie. Someone who clears their cookies can vote again.
 
 The public page runs on Vercel and forwards requests to our own machine, which holds the memory and the model key. Vercel gets neither of those, and the machine refuses anyone who comes without the proxy's secret. The code is in `deploy/vercel/`, and `scripts/deploy_web.sh` prepares it.
 
@@ -122,16 +119,7 @@ If the price of the model is unknown, the court will not call it. Set `COURT_PRI
 
 ## Timing
 
-One full demo through the public site with the real model, on December 15, 2026 at 3:43 PM:
-
-| Step | Seconds |
-|---|---|
-| Arraignment until the vote opens | 10.9 |
-| Closing the vote until the ruling | 6.1 |
-| Killed with `kill -9` until it is back with the case | 5.1 |
-| Second commit, ruling by precedent, no vote | 7.6 |
-
-That is one run, not an average. Our other runs are in [docs/measurements.md](docs/measurements.md), and some were slower.
+In one full demo through the public site, the vote opened after 10.9 seconds. The server was killed with `kill -9` and was back with the case in 5.1 seconds. The second commit got its ruling in 7.6 seconds, with no vote. Other runs were slower. All of them are in [docs/measurements.md](docs/measurements.md).
 
 ## What it does not do
 
