@@ -937,9 +937,28 @@
   const vote = new URL("vote.html", window.location.href);
   if (Court.isMock) vote.search = "?mock=1";
   $("phone-link").href = $("vote-here").href = vote.href;
-  $("vote-url").textContent = ["localhost", "127.0.0.1"].includes(vote.hostname)
-    ? "Phones cannot open localhost. Use this computer's network address."
-    : `Vote on your phone: ${vote.host}${vote.pathname}`;
+  function paintVoteAddress() {
+    if (["localhost", "127.0.0.1", "[::1]"].includes(vote.hostname)) {
+      $("vote-url").textContent = "Phones cannot open localhost. Use this computer's network address.";
+      return;
+    }
+    $("vote-url").append("Vote on your phone ", el("b", "", `${vote.host}${vote.pathname}`));
+    const rows = Court.qr(vote.href);
+    if (!rows) return; // too long for a code: the address above still works
+    const NS = "http://www.w3.org/2000/svg";
+    const n = rows.length + 8; // four quiet cells on every side
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${n} ${n}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `QR code for ${vote.host}${vote.pathname}`);
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", rows.map((row, r) => row.map((on, c) => (on ? `M${c + 4} ${r + 4}h1v1h-1z` : "")).join("")).join(""));
+    svg.append(path);
+    $("qr").append(svg);
+    $("qr").hidden = false;
+  }
+  paintVoteAddress();
 
   // ---------- intro ----------
   const CAPTIONS = [

@@ -119,8 +119,13 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .count { color: #fff; text-align: center; font-size: 34px; font-weight: 800; padding: 6px 0 14px; }
 .count b { display: block; font-size: 150px; line-height: 1.02; font-variant-numeric: tabular-nums; }
 .count.g { background: var(--guilty); } .count.n { background: var(--clear); }
-.how { grid-column: 1 / -1; padding: 16px 20px; font-size: 22px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.how button { font-size: 20px; margin-top: 10px; }
+.how { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-content: center; justify-items: start; padding: 16px 20px; font-size: 22px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.how > * { grid-column: 2; }
+#qr { grid-column: 1; grid-row: 1 / span 3; width: 280px; height: 280px; background: #fff; }
+#qr svg { display: block; width: 100%; height: 100%; }
+#vote-url { align-self: end; }
+#vote-url b { display: block; font-size: 25px; }
+.how button, #vote-here { align-self: start; font-size: 20px; margin-top: 12px; }
 
 /* ---- shelf ---- */
 .shelf { position: absolute; left: 1226px; top: 486px; width: 206px; height: 138px; background: #5a371a; border: 6px solid #6a421f; border-bottom-width: 8px; }
