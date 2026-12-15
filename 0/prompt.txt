@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bpzv807td</task-id>
+<tool-use-id>toolu_019zc2yLMFQChCZkk8Ha2eNW</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commitcourt-live/e989c80c-44f1-4ff3-9c44-8e73acef32c4/tasks/bpzv807td.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the second and third real rehearsals" completed (exit code 0)</summary>
+</task-notification>
