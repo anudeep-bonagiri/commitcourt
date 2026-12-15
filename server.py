@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from court import cases, clerk, docket, meaning, memory
+from court import cases, clerk, docket, guard, meaning, memory
 from court.config import ROOT
 from court.errors import CourtError
 from court.trial import Courtroom, Tally, Trial
@@ -39,6 +39,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Commit Court", lifespan=lifespan)
+guard.install(app, room)
 
 
 class Body(BaseModel):
