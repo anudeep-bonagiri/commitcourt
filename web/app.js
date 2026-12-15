@@ -829,11 +829,11 @@
   async function openDocket() {
     const status = el("div");
     const list = el("ul", "rows");
-    openSheet("docket", Court.presenter.has() ? "The docket: pick a commit to put on trial" : "The docket", status, list);
-    const data = await attempt([], status, "Reading the commits.", api.docket);
+    openSheet("docket", Court.presenter.has() ? "The docket: who's first?" : "The docket", status, list);
+    const data = await attempt([], status, "Fetching the commits.", api.docket);
     if (!data) return;
     const commits = data.commits || [];
-    if (!commits.length) { status.replaceChildren(el("p", "", "There are no commits to try.")); return; }
+    if (!commits.length) { status.replaceChildren(el("p", "", "No commits here. Make one in the repo, then open the docket again.")); return; }
     const buttons = [];
     for (const c of commits) {
       const li = el("li");
@@ -842,13 +842,13 @@
       what.append(el("strong", "", c.subject), el("span", "dim", [c.sha.slice(0, 7), c.author,
         Number.isNaN(when.getTime()) ? c.date : when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
         c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"].join("  ·  ")));
-      const b = el("button", "primary needs-key", "Arraign");
+      const b = el("button", "primary needs-key", "Put on trial");
       b.type = "button";
-      b.setAttribute("aria-label", `Arraign ${c.subject}`);
+      b.setAttribute("aria-label", `Put on trial: ${c.subject}`);
       buttons.push(b);
       b.addEventListener("click", async () => {
         $("sheet-body").scrollTop = 0;
-        const trial = await attempt(buttons, status, "Opening the trial.", () => api.arraign(c.sha));
+        const trial = await attempt(buttons, status, "Calling the case.", () => api.arraign(c.sha));
         if (!trial) return;
         sheet.close();
         poll();
@@ -872,7 +872,7 @@
     li.append(b);
     return li;
   }
-  const STATUS = { entering: "Being entered", overruled: "Overruled", failed: "Not saved", entered: "On the record" };
+  const STATUS = { entering: "Saving", overruled: "Overruled", failed: "Not saved", entered: "On the record" };
 
   function openCases() {
     const group = (title, cases, cls, empty) => {
@@ -883,8 +883,8 @@
       return s;
     };
     openSheet("cases", "Past cases",
-      group("Decided by this room", roomCases().reverse(), "room", "This room has not decided a case yet."),
-      group("Sample cases, loaded for the demo", sampleCases(), "sample", "No sample cases are loaded."));
+      group("Decided by this room", roomCases().reverse(), "room", "Nothing yet. Put a commit on trial and vote."),
+      group("Sample cases, written for the demo", sampleCases(), "sample", "No sample cases are loaded."));
   }
 
   function openCase(number) {
@@ -893,7 +893,7 @@
     const facts = el("dl", "facts");
     const fact = (k, v) => { if (v) facts.append(el("dt", "", k), el("dd", "", v)); };
     fact("Verdict", c.verdict);
-    fact("Decided", c.decided_by === "precedent" ? "By the judge, following precedent" : `${c.guilty} guilty to ${c.not_guilty} not guilty`);
+    fact("Decided", c.decided_by === "precedent" ? "By the judge, following an earlier case" : `${c.guilty} guilty to ${c.not_guilty} not guilty`);
     if (c.cites && c.cites.length) fact("Follows", c.cites.map((n) => `Case ${n}`).join(", "));
     fact("Rule", c.statute);
     if (c.title && c.title !== caseName(c)) fact("Commit", c.title);
@@ -915,7 +915,7 @@
     reason.rows = 2;
     reason.maxLength = 500;
     reason.id = "reason";
-    const label = el("label", "needs-key", "Why should this case be overturned?");
+    const label = el("label", "needs-key", "What did the room get wrong?");
     label.htmlFor = "reason";
     const appeal = el("button", "primary needs-key", "Appeal");
     const expunge = el("button", "danger needs-key", "Expunge");
@@ -923,7 +923,7 @@
     for (const b of [appeal, expunge, back]) b.type = "button";
     back.addEventListener("click", openCases);
     appeal.addEventListener("click", async () => {
-      if (!reason.value.trim()) { status.replaceChildren(el("p", "bad", "Give a reason first.")); reason.focus(); return; }
+      if (!reason.value.trim()) { status.replaceChildren(el("p", "bad", "Write a reason first, then press Appeal.")); reason.focus(); return; }
       const out = await attempt([appeal, expunge], status, "Hearing the appeal.", () => api.appeal(number, reason.value.trim()));
       if (!out) return;
       await poll();
@@ -931,10 +931,10 @@
     });
     let sure = false;
     expunge.addEventListener("click", async () => {
-      if (!sure) { sure = true; expunge.textContent = "Press again to erase it for good"; return; }
+      if (!sure) { sure = true; expunge.textContent = "Press again to delete it for good"; return; }
       sure = false;
       expunge.textContent = "Expunge";
-      const out = await attempt([appeal, expunge], status, "Removing the record.", () => api.expunge(number));
+      const out = await attempt([appeal, expunge], status, "Deleting the case.", () => api.expunge(number));
       if (!out) return;
       await poll();
       if (sheetKind === "case") openCases();
@@ -947,7 +947,7 @@
 
   function openQuote(c) {
     openSheet("quote", c.label, el("p", "dim", { statute: "From the court's rules", case: "From the record of past cases", evidence: "From the evidence" }[c.kind] || ""),
-      el("blockquote", "", c.quote || "No quoted text came with this citation."));
+      el("blockquote", "", c.quote || "This citation came without a quote."));
   }
 
   async function openGraph() {
@@ -962,18 +962,18 @@
       legend.append(s);
     }
     openSheet("graph", "What the court remembers", status, canvas, legend);
-    const data = await attempt([], status, "Reading the graph.", api.graph);
+    const data = await attempt([], status, "Loading the graph.", api.graph);
     if (!data || sheetKind !== "graph") return;
     const secret = hiddenCases().map(caseName);
     if (secret.length) data.nodes = (data.nodes || []).filter((n) => !secret.some((s) => String(n.label).includes(s)));
-    if (!(data.nodes || []).length) { status.replaceChildren(el("p", "", "The memory graph is empty.")); return; }
+    if (!(data.nodes || []).length) { status.replaceChildren(el("p", "", "Nothing in memory yet. Load the court's rules, then open this again.")); return; }
     const t = state && state.trial;
     const cited = [...(data.highlight || [])];
     if (t) for (const s of [t.prosecution, t.defense, t.instructions]) ((s && s.citations) || []).forEach((c) => { if (c.node_id) cited.push(c.node_id); });
     graph = Court.drawGraph(canvas, data, cited, (t && t.path) || []);
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", `Graph of ${data.nodes.length} remembered items, ${graph.litCount} of them cited in this trial`);
-    legend.prepend(el("b", "", graph.litCount ? `Lit: the ${graph.litCount} items cited in this trial` : "Nothing cited yet"));
+    legend.prepend(el("b", "", graph.litCount ? `Lit up: ${graph.litCount} cited in this trial` : "Nothing has been cited in this trial"));
   }
 
   let clerkNodes = null; // kept, so an answer survives closing the dialog
@@ -983,7 +983,7 @@
       const input = el("input");
       input.maxLength = 500;
       input.required = true;
-      input.placeholder = "How was this court built?";
+      input.placeholder = "What did you try that didn't work?";
       input.setAttribute("aria-label", "Your question for the clerk");
       const ask = el("button", "primary", "Ask");
       const status = el("div");
@@ -994,9 +994,9 @@
         const q = input.value.trim();
         if (!q) return;
         answer.replaceChildren();
-        const out = await attempt([ask], status, "The clerk is looking it up.", () => api.clerk(q));
+        const out = await attempt([ask], status, "The clerk is checking the files.", () => api.clerk(q));
         if (!out) return;
-        answer.append(el("p", "long", out.answer || "The clerk found nothing on record."));
+        answer.append(el("p", "long", out.answer || "The clerk found nothing on that. Try asking about one part of the app."));
         if (out.checkpoint_id) answer.append(el("p", "", `Checkpoint ${out.checkpoint_id}`));
         if ((out.sources || []).length) answer.append(el("p", "dim", `Sources: ${out.sources.join(", ")}`));
       });
@@ -1010,7 +1010,7 @@
   function paintPresenter() { document.body.classList.toggle("presenting", Court.presenter.has()); layout(); }
   function openPresenter(problem) {
     paintPresenter();
-    if (Court.isMock) { openSheet("presenter", "Presenter", el("p", "", "Mock mode needs no key.")); return; }
+    if (Court.isMock) { openSheet("presenter", "Presenter", el("p", "", "The example trial doesn't need a key.")); return; }
     const form = el("form", "ask");
     const input = el("input");
     input.type = "password";
@@ -1025,13 +1025,13 @@
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const k = input.value.trim();
-      if (!Court.presenter.valid(k)) { status.replaceChildren(el("p", "bad", "A key has plain letters, digits and symbols, with no spaces.")); return; }
+      if (!Court.presenter.valid(k)) { status.replaceChildren(el("p", "bad", "That doesn't look like a key. Check for spaces and paste it again.")); return; }
       Court.presenter.set(k);
       input.value = "";
       paintPresenter();
       sheet.close();
     });
-    const body = [el("p", "", "The key lets you put commits on trial, close the vote, and appeal or expunge a case. It stays in this tab until you close it."), form, status];
+    const body = [el("p", "", "With the key you can start trials, close the vote, and appeal or expunge a case. It's kept in this tab only, until you close it."), form, status];
     if (Court.presenter.has()) {
       const out = el("button", "", "Forget the key");
       out.type = "button";
@@ -1067,10 +1067,10 @@
   $("mini-vote").href = $("vote-here").href = vote.href;
   function paintVoteAddress() {
     if (["localhost", "127.0.0.1", "[::1]"].includes(vote.hostname)) {
-      $("vote-url").textContent = "Phones cannot open localhost. Use this computer's network address.";
+      $("vote-url").textContent = "Phones can't open localhost. Reload this page from the computer's network address.";
       return;
     }
-    $("vote-url").textContent = "Vote on your phone";
+    $("vote-url").textContent = "Scan to vote";
     $("vote-address").append(vote.host, el("wbr"), vote.pathname);
     const rows = Court.qr(vote.href);
     if (!rows) return; // too long for a code: the address above still works
