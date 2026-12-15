@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from court import cases, clerk, docket, memory
+from court import cases, clerk, docket, meaning, memory
 from court.config import ROOT
 from court.errors import CourtError
 from court.trial import Courtroom, Tally, Trial
@@ -27,6 +27,7 @@ def _open_court() -> None:
     try:
         room.finish_pending()
         memory.recall("warm up", [cases.LAW], 1)  # loads the embedding model
+        meaning.chart(memory.shown_graph())
     except CourtError as error:
         log.error("The court did not open cleanly: %s", error)
 
@@ -136,6 +137,7 @@ def ask_clerk(body: ClerkBody) -> clerk.Answer:
 @app.get("/api/graph")
 def graph() -> dict:
     view = memory.shown_graph()
+    chart = meaning.chart(view)
     trial = room.trial()
     cited: list[str] = []
     if trial:
@@ -144,9 +146,11 @@ def graph() -> dict:
             cited += [c.node_id for c in speech.citations if c.node_id] if speech else []
     return {
         "nodes": [
-            {"id": i, "label": n["name"], "type": n["kind"].lower()} for i, n in view.nodes.items()
+            {"id": i, "label": n["name"], "type": n["kind"].lower(), **chart["nodes"][i]}
+            for i, n in view.nodes.items()
         ],
         "edges": [{"source": a, "target": b, "label": r} for a, r, b in view.links],
+        "similar": chart["similar"],
         "highlight": [i for i in dict.fromkeys(cited) if i in view.nodes],
     }
 

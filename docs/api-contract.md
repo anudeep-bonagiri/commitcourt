@@ -19,6 +19,7 @@ Trial    = {"id": str,
             "decided_by": "room"|"precedent"|null, "path": [{"id": str, "label": str, "type": str}],
             "seconds": number|null,
             "issue": {"opened": bool, "url": str|null, "reason": str}|null, "error": str|null}
+Item     = {"id": str, "label": str, "type": str, "x": number, "y": number, "z": number, "words": int, "text": str}
 ```
 
 - `name` is "People v. checkpoint XXXX", where XXXX is the last four characters of the checkpoint id, or "People v. commit" and the short sha when there is no checkpoint. `title` is the commit's subject.
@@ -26,6 +27,9 @@ Trial    = {"id": str,
 - `path` is read from the graph on a ruling by precedent: the new commit, the statute, the earlier case.
 - A full trial goes evidence, precedent_check, arguments, instructions, voting, ruling, closed.
 - A ruling by precedent goes evidence, precedent_check, ruling, closed. The judge's speech is in `instructions`.
+- `x`, `y`, `z` are in -1..1 and come from meaning: the item's remembered text, embedded by the local model and reduced with PCA. Items about similar things sit near each other.
+- `words` counts the words remembered for the item and `text` is the first 240 characters, with anything shaped like a secret removed. An item with no text of its own, or whose text is a counsel's private note, shows its name instead.
+- `similar` holds the closest pairs by cosine similarity that no edge links: at most 12, each scoring 0.6 or more. They are inferred. `edges` are facts.
 
 ## Endpoints
 
@@ -35,7 +39,7 @@ GET  /api/docket   -> {"commits": [Commit]}
 POST /api/arraign  {"sha"}                         -> Trial (202; the phases then run in the background, poll /api/state every 2 s)
 POST /api/vote     {"voter": uuid, "guilty": bool} -> {"tally"}   (one vote per voter, changeable until closed)
 POST /api/close    {}                              -> Trial (the tally decides, a tie acquits)
-GET  /api/graph    -> {"nodes": [{"id","label","type"}], "edges": [{"source","target","label"}], "highlight": [node id]}  (no LLM call)
+GET  /api/graph    -> {"nodes": [Item], "edges": [{"source","target","label"}], "similar": [{"source","target","score"}], "highlight": [node id]}  (no LLM call)
 POST /api/appeal   {"number", "reason"}            -> Case
 POST /api/expunge  {"number"}                      -> {"expunged": int}
 POST /api/clerk    {"question"}                    -> {"answer", "checkpoint_id", "sources": [str]}

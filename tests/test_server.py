@@ -79,7 +79,25 @@ def test_a_full_trial(client, shas):
     ids = {node["id"] for node in graph["nodes"]}
     assert graph["highlight"] and set(graph["highlight"]) <= ids
     assert all({edge["source"], edge["target"]} <= ids for edge in graph["edges"])
+    for node in graph["nodes"]:
+        assert all(-1 <= node[axis] <= 1 for axis in "xyz")
+        assert node["words"] > 0 and 0 < len(node["text"]) <= 240
+    linked = {frozenset((edge["source"], edge["target"])) for edge in graph["edges"]}
+    assert 0 < len(graph["similar"]) <= 12
+    for pair in graph["similar"]:
+        assert {pair["source"], pair["target"]} <= ids and 0.6 <= pair["score"] <= 1
+        assert frozenset((pair["source"], pair["target"])) not in linked
     number = trial["ruling"]["number"]
     appealed = client.post("/api/appeal", json={"number": number, "reason": "A new reason"})
     assert appealed.json()["status"] == "overruled", appealed.text
     assert client.post("/api/expunge", json={"number": number}).json() == {"expunged": number}
+
+
+def test_the_map_is_empty_without_recall(client, monkeypatch):
+    from court import memory
+
+    monkeypatch.setenv("COURT_RECALL", "off")
+    monkeypatch.setattr(memory, "_shown", None)
+    graph = client.get("/api/graph").json()
+    assert graph == {"nodes": [], "edges": [], "similar": [], "highlight": []}
+    memory._changed()

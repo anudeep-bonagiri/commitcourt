@@ -27,6 +27,10 @@ TIMEOUT_SECONDS = 180
 IMPROVE_SECONDS = 60
 log = logging.getLogger("court")
 NODES_QUERY = "MATCH (n:Node) RETURN n.id, n.name, n.type, n.properties"
+TEXTS_QUERY = (
+    "MATCH (c:Node)-[r:EDGE]->(n:Node) WHERE r.relationship_name = 'mentions' "
+    "RETURN n.id, c.properties"
+)
 LINKS_QUERY = (
     "MATCH (a:Node)-[r:EDGE]->(b:Node) RETURN a.id, a.type, r.relationship_name, b.id, b.type"
 )
@@ -328,6 +332,36 @@ def graph() -> GraphView:
             }
     links = [(a, r, b) for a, _, r, b, _ in link_rows if a in nodes and b in nodes]
     return GraphView(nodes, links)
+
+
+def entry_texts() -> dict[str, str]:
+    """Node id -> the text entered about it, recalled from the graph. The counsel's private
+    notes are left out: this is for display."""
+    if not recall_is_on():
+        return {}
+    chunks: dict[str, list[tuple[int, str]]] = {}
+    for node_id, raw in _run(_rows(TEXTS_QUERY)):
+        props = json.loads(raw) if raw else {}
+        sets = json.dumps(props.get("belongs_to_set") or [])
+        if '"notes_' not in sets and props.get("text"):
+            found = (int(props.get("chunk_index") or 0), props["text"])
+            chunks.setdefault(node_id, []).append(found)
+    return {i: " ".join(text for _, text in sorted(parts)) for i, parts in chunks.items()}
+
+
+async def _embed(texts: list[str]) -> list[list[float]]:
+    _cognee()
+    from cognee.infrastructure.databases.vector import get_vector_engine
+    from cognee.infrastructure.databases.vector.embeddings.config import get_embedding_config
+
+    if get_embedding_config().embedding_provider != "fastembed":
+        raise MemoryUnavailable("The memory map needs the local embedding model.")
+    return list(await get_vector_engine().embedding_engine.embed_text(texts))
+
+
+def embed(texts: list[str]) -> list[list[float]]:
+    """Vectors from the local model Cognee already has loaded. Never a paid call."""
+    return _run(_embed(texts))
 
 
 async def _weaken(node_id: str, question: str, answer: str, reason: str) -> None:
