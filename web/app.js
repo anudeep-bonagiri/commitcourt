@@ -790,8 +790,9 @@
     checkLine();
   }
   // While nobody answers, ask more often, so the court is back on screen at once.
+  // The presenter's screen always does, to notice within 1.5 seconds that it stopped.
   setInterval(() => {
-    if (Date.now() - asked >= (Court.line.waiting() ? 500 : POLL_MS)) poll();
+    if (Date.now() - asked >= (Court.line.waiting() || Court.presenter.has() ? 500 : POLL_MS)) poll();
     checkLine();
   }, 250);
 

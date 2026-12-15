@@ -116,7 +116,10 @@
 
   // A short gap is not news. Both pages keep the last state on screen and ask this
   // line how long the court has been silent before they say anything.
+  // On the presenter's screen the court is stopped on purpose and the room must see
+  // it, so a refused call counts after 1.5 seconds. A slow answer still gets six.
   const PATIENCE_MS = 6000;
+  const PRESENTER_MS = 1500;
   Court.line = (() => {
     let since = 0; // when the silence began: the last answer, or the first unanswered question
     let heard = 0;
@@ -124,7 +127,7 @@
     let told = false;
     // A phone that was asleep has not been listening, so its silence starts over.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && since && !told) since = Date.now();
+      if (!document.hidden && since && !told && !Court.presenter.has()) since = Date.now();
     });
     return {
       asking() {
@@ -140,7 +143,8 @@
       silence() {
         if (!since) return null;
         const ms = Date.now() - since;
-        if (ms < PATIENCE_MS && !told) return null;
+        const limit = error && error.unreachable && Court.presenter.has() ? PRESENTER_MS : PATIENCE_MS;
+        if (ms < limit && !told) return null;
         if (!document.hidden) told = true;
         // An address that never was a court is not a court that is switched off.
         const off = !error || (error.unreachable && !(error.notCourt && !heard));
