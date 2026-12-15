@@ -39,6 +39,7 @@ The intro plays once per browser tab, when no trial is running. Open a new tab t
 | `api.js` | Calls the API, turns failures into plain messages, loads mock mode only when asked |
 | `cast.js` | The room and the creatures, as SVG |
 | `app.js` | Polls `/api/state` every 2 seconds and turns changes into stage action |
+| `motion.js` | Watches the page and moves it: breathing, glances, panels, the vote blocks, the lean toward the speaker, the gavel's dust |
 | `qr.js` | Draws the QR code for `vote.html`, our own encoder |
 | `graph.js` | The memory graph: a 3D map where near means close in meaning, on a canvas |
 | `vote.js`, `vote.css` | The phone page |
