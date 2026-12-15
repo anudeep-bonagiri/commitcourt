@@ -339,7 +339,6 @@
     if (r.status === "entering") facts.append(el("p", "dim", "Saving it to the court's memory."));
     if (r.status === "entered") facts.append(el("p", "dim", `On the record as case ${r.number}.`));
     if (r.status === "failed") facts.append(el("p", "bad", "This ruling wasn't saved. Restart the server and it will try again."));
-    if (t.phase === "closed" && !Court.isMock) facts.append(watchLink());
     box.replaceChildren(el("div", "stamp", r.verdict), el("h2", "", caseName(r)), facts);
   }
 
