@@ -98,3 +98,12 @@ def test_a_failed_replay_does_not_block_the_court_for_good(room, monkeypatch):
     with pytest.raises(ValueError):
         room.finish_pending()
     to_vote(room)
+
+
+def test_a_vote_nobody_cast_cannot_be_closed(room):
+    to_vote(room)
+    with pytest.raises(Conflict, match="Nobody has voted"):
+        room.close()
+    assert room.trial().phase == "voting"
+    room.vote(uuid4(), False)
+    assert room.close().phase == "ruling"

@@ -42,7 +42,7 @@ GET  /api/state    -> {"officers": [{"role","name","emoji"}], "trial": Trial|nul
 GET  /api/docket   -> {"commits": [Commit]}
 POST /api/arraign  {"sha"}                         -> Trial (202; the phases then run in the background, poll /api/state every 2 s)
 POST /api/vote     {"voter": uuid, "guilty": bool} -> {"tally"}   (one vote per voter, changeable until closed)
-POST /api/close    {}                              -> Trial (the tally decides, a tie acquits)
+POST /api/close    {}                              -> Trial (the tally decides, a tie acquits; 409 when nobody voted)
 GET  /api/graph    -> {"nodes": [Item], "edges": [{"source","target","label"}], "similar": [{"source","target","score"}], "highlight": [node id]}  (no LLM call)
 POST /api/appeal   {"number", "reason"}            -> Case
 POST /api/expunge  {"number"}                      -> {"expunged": int}

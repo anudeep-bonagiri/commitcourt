@@ -116,6 +116,8 @@ class Courtroom:
         with self._lock:
             if not self._trial or self._trial.phase != "voting":
                 raise Conflict("The vote is not open.")
+            if not self._votes:
+                raise Conflict("Nobody has voted yet.")
             self._trial.phase = "ruling"
             self._in_background(self._rule_on_vote)
             return self.trial()
