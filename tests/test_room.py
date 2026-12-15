@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from court import cases, precedent, sdk, trial
+from court import cases, memory, precedent, sdk, trial
 from court.cases import Case, Issue
 from court.docket import Commit
 from court.errors import Conflict, MemoryUnavailable
@@ -128,3 +128,16 @@ def test_a_slow_issue_lands_on_its_own_trial(room, monkeypatch):
     assert [(number, issue.reason) for number, issue in kept] == [(first.ruling.number, first.id)]
     second = room.trial()
     assert second.id != first.id and (second.phase, second.issue) == ("voting", None)
+
+
+def test_a_case_that_does_not_say_who_decided_it_is_never_followed():
+    record = a_case(status="entered").model_dump(exclude={"status", "issue"})
+    node = {**record, "kind": "Case"}
+    unmarked = {k: v for k, v in node.items() if k != "decided_by"}
+    with pytest.raises(ValueError, match="decided_by"):
+        Case(**unmarked, status="entered")
+    statute = cases.statute_node("STUB").id
+    links = [("marked", "charged_under", statute), ("unmarked", "charged_under", statute)]
+    for name, found in (("marked", [1]), ("unmarked", [])):
+        view = memory.GraphView({name: {"marked": node, "unmarked": unmarked}[name]}, links)
+        assert [case.number for case in cases.from_graph(view)] == found

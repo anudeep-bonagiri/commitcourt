@@ -50,7 +50,7 @@ class Case(BaseModel):
     sentence: str
     source: Literal["sample", "room"]
     status: Literal["entering", "entered", "overruled", "failed"]
-    decided_by: Literal["room", "precedent"] = "room"
+    decided_by: Literal["room", "precedent"]  # no default: an unmarked case is not the room's
     cites: list[int] = []
     issue: Issue | None = None
 
@@ -112,7 +112,7 @@ def load() -> dict[str, int]:
             counts["court_rules.md"] += 1
     reports = (ROOT / "data" / "case_law.md").read_text(encoding="utf-8")
     for match in SAMPLE.finditer(reports):
-        case = Case(**match.groupdict(), source="sample", status="entered")
+        case = Case(**match.groupdict(), source="sample", status="entered", decided_by="room")
         if case.node.id not in present:
             _enter_case(case, match.group(0), None)
             counts["case_law.md"] += 1
@@ -174,6 +174,7 @@ def from_graph(view: memory.GraphView) -> list[Case]:
             }
         )
         for node_id, node in view.of_kind("Case").items()
+        if node.get("decided_by")  # a record that does not say who decided it is no case
     ]
     return sorted(cases, key=lambda case: case.number)
 
