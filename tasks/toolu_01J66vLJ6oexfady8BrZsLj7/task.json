@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01J66vLJ6oexfady8BrZsLj7",
+  "agent_id": "a1a774f853e5caf68",
+  "subagent_type": "general-purpose",
+  "task_description": "Find hackathon grand prize winners",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 55600,
+    "cache_read_tokens": 153367,
+    "output_tokens": 7393,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-15T17:08:38.549452-06:00",
+  "completed_at": "2026-12-15T17:10:33.358303-06:00"
+}
