@@ -1,0 +1,129 @@
+<?xml version="1.0"?>
+<!--
+  Commit Court ontology: schema only.
+  It names the kinds of things the court's graph holds and how they may relate.
+  It declares no individuals, so every statute, case, verdict and checkpoint
+  still comes only from the data loaded into Cognee and from the room's verdicts.
+
+  Cognee uses it twice (see court/ontology.py):
+  - the classes ground the extracted entity types (ontology_file_path), and
+  - the classes, properties and their comments are rendered into the extraction
+    prompt, so the comments below are read by the extractor. Keep them general:
+    a comment may say what a kind of thing is, never who or what is one.
+-->
+<rdf:RDF xmlns="http://commit-court.dev/court#"
+     xml:base="http://commit-court.dev/court"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#">
+
+    <owl:Ontology rdf:about="http://commit-court.dev/court"/>
+
+    <!-- Classes -->
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Commit">
+        <rdfs:comment>One change to the code, identified by its SHA and its subject line. One node per commit, named by its short SHA when the text gives one, otherwise by its subject.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Checkpoint">
+        <rdfs:comment>The recorded coding-agent session behind a commit: the prompt the author gave and what the agent did. One node per checkpoint, named by its checkpoint ID copied exactly. Its description says what the prompt asked for.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Statute">
+        <rdfs:comment>A numbered rule of the engineering code that a commit can be charged under. One node per statute, named by its full heading copied exactly, with the whole rule in its description.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Procedure">
+        <rdfs:comment>A standing rule about how the court itself works, such as who carries the burden of proof, how a vote is counted, how earlier cases are cited or what a verdict requires. One node per rule, named by what it governs, with the whole rule in its description.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Case">
+        <rdfs:comment>One trial of one commit. One node per case, named "Case" followed by its case number. Its description repeats the case in full: the commit, the statute charged, the vote as counted (how many guilty, how many not guilty), the verdict, the holding and the sentence.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Charge">
+        <rdfs:comment>The accusation in a case: that a commit broke a statute. One node per case, named after the case and the statute.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Argument">
+        <rdfs:comment>A point counsel made for or against a charge in a case. Its description says what was argued and whether it won or lost the room.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Verdict">
+        <rdfs:comment>The outcome of one case, guilty or not guilty, as voted by the room. One node per case, named after the case and the outcome, with the vote count in its description.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Sentence">
+        <rdfs:comment>What a guilty verdict requires of the commit's author. One node per case that has one, with the whole requirement in its description.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://commit-court.dev/court#Counsel">
+        <rdfs:comment>An officer of the court who takes part in a trial: the judge, the prosecution, the defense or the clerk.</rdfs:comment>
+    </owl:Class>
+
+    <!-- A case and what it is about -->
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#concernsCommit">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Commit"/>
+        <rdfs:comment>The Case is the trial of this Commit.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#chargedUnder">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Statute"/>
+        <rdfs:comment>The Case was charged under this Statute.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#evidencedBy">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Commit"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Checkpoint"/>
+        <rdfs:comment>The Checkpoint is the recorded session behind the Commit, and is evidence of what its author intended.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#decidedByVerdict">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Verdict"/>
+        <rdfs:comment>The Case ended in this Verdict.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#carriesSentence">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Sentence"/>
+        <rdfs:comment>The Case imposed this Sentence.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <!-- How cases and arguments relate to one another -->
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#cites">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:comment>The first Case relied on the second, earlier Case as precedent.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#overrules">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:comment>The first Case or appeal overturned the second, earlier Case, which may no longer be followed.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#arguedIn">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Argument"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:comment>The Argument was made in this Case.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#madeBy">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Argument"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Counsel"/>
+        <rdfs:comment>The Counsel who made the Argument.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://commit-court.dev/court#governs">
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Procedure"/>
+        <rdfs:range rdf:resource="http://commit-court.dev/court#Verdict"/>
+        <rdfs:comment>The Procedure says how a Verdict is reached or what follows from it.</rdfs:comment>
+    </owl:ObjectProperty>
+
+</rdf:RDF>

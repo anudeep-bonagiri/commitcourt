@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The sha256 below is the hash of the import map further down. Change the map and you must
+       update the hash (see README, "Three.js without a build step"). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/ 'sha256-nBzCjE2vLx3doVlOtjTxnYmpvZWTWUicEA8xxVOyS14='; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <title>Grudge · Hollowbrook</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+",
+    "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js": "sha384-ZVBN/wmVxgX0mUGjFJXakzzdZrAF4g4aHfKyusbjoF0WsVXSoGpeM/qRaVnXtaFo"
+  }
+}
+  </script>
+</head>
+<body>
+  <!-- The 3D town sits behind everything; the panels below are plain HTML on top of it. -->
+  <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+  <div id="scene-labels" class="scene-labels" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🏘️</span>
+      <h1>Grudge</h1>
+      <p class="brand-tag">Hollowbrook remembers what you did.</p>
+    </div>
+
+    <div id="mock-banner" class="mock-banner" role="status" hidden>
+      <strong>MOCK</strong>
+      <span id="mock-reason">fake responses from mock.js, not Cognee</span>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="conn" class="conn conn-wait">connecting…</span>
+      <button id="btn-aldous" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="aldous-panel">📜 Ask Aldous</button>
+      <button id="btn-graph" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="graph-panel">Gossip graph</button>
+      <button id="btn-refresh" class="btn btn-quiet" type="button">Refresh</button>
+      <button id="btn-reset" class="btn btn-quiet btn-danger" type="button">Reset town</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <div class="col col-left">
+      <section id="response" class="panel response" aria-live="polite" aria-label="Reaction"></section>
+
+      <section class="panel action" aria-labelledby="action-title">
+        <h2 id="action-title">Your move <span id="action-target" class="h2-note"></span></h2>
+        <form id="action-form" class="action-form" autocomplete="off">
+          <label class="visually-hidden" for="action-text">What you say or do</label>
+          <textarea id="action-text" rows="2" maxlength="400"
+                    placeholder="Say or do something… e.g. “your bread is stale garbage”"></textarea>
+          <div class="action-row">
+            <span class="action-hint">Enter to send · Shift+Enter for a new line</span>
+            <button id="btn-send" class="btn btn-primary" type="submit">Say it</button>
+          </div>
+        </form>
+        <div id="quick" class="quick" aria-label="Quick actions"></div>
+      </section>
+    </div>
+
+    <div id="stage" class="stage">
+      <div class="stage-tools">
+        <button id="btn-overview" class="btn btn-quiet btn-glass" type="button" title="Fly back to the whole town (or double-click the ground)">🏘️ Whole town</button>
+        <span class="stage-hint">drag to look around · click a townsperson</span>
+        <span id="scene-mock" class="scene-mock" hidden>MOCK town · scripted, not Cognee</span>
+      </div>
+
+      <p id="scene-note" class="scene-note" role="status" hidden></p>
+
+      <section id="graph-panel" class="panel graph" aria-labelledby="graph-title" hidden>
+        <h2 id="graph-title">Gossip graph <span id="graph-note" class="h2-note"></span></h2>
+        <div class="graph-stage">
+          <canvas id="graph" aria-label="Graph of characters and remembered events"></canvas>
+          <div id="graph-tip" class="graph-tip" hidden></div>
+        </div>
+        <ul class="legend" aria-hidden="true">
+          <li><i class="lg lg-char"></i>character</li>
+          <li><i class="lg lg-event"></i>remembered event</li>
+          <li><i class="lg lg-path"></i>path the last reaction recalled</li>
+        </ul>
+      </section>
+
+      <section id="aldous-panel" class="panel aldous" aria-labelledby="aldous-title" hidden>
+        <h2 id="aldous-title">📜 Ask Aldous <span class="h2-note">the Town Historian reads from the chronicle of how Hollowbrook was built</span></h2>
+        <form id="aldous-form" class="aldous-form" autocomplete="off">
+          <label class="visually-hidden" for="aldous-question">Your question for Aldous</label>
+          <textarea id="aldous-question" rows="2" maxlength="500">How was this town built? Why does each villager only know what they saw?</textarea>
+          <button id="btn-ask" class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        <div id="aldous-answer" class="aldous-answer" aria-live="polite"></div>
+      </section>
+
+      <nav id="town" class="roster" aria-label="The townsfolk: pick who to face"></nav>
+    </div>
+
+    <aside class="panel log" aria-labelledby="log-title">
+      <h2 id="log-title">Memory log <span id="log-count" class="h2-note"></span></h2>
+      <ol id="log" class="log-list"></ol>
+    </aside>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="graph.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

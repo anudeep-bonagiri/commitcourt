@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.log
+.cognee*/
+.cognee_system/
+cognee_system/
+.data_storage/
+cognee_data/
+node_modules/
+.DS_Store
+# a rendered LaunchAgent (the template is scripts/*.plist.template)
+*.plist
