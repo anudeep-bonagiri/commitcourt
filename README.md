@@ -1,28 +1,117 @@
 # Commit Court
 
-Commit Court puts a commit on trial. Two agents argue over it, using its Entire checkpoint and its diff as evidence, and the room votes. Cognee remembers every verdict, so the next commit that breaks the same rule is decided by the judge alone, citing the room's case. One human decision is reused.
+Commit Court puts a commit on trial. Two AI lawyers argue over it, and the people in the room vote guilty or not guilty.
+Cognee remembers the verdict. The next commit that breaks the same rule gets a ruling from the AI judge with no new vote, and the judge must cite the room's case.
+It is for teams that review AI-written code and keep having the same argument: decide once, then reuse the decision.
+
+Built by Anudeep Bonagiri and Shrithik ([shrithik2007](https://github.com/shrithik2007)) at the Agentic AI Hackathon 2.0 in San Francisco, December 15, 2026. Track 4, AI Code Review and Governance.
 
 Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone.
 
+## What happens in a trial
+
+1. **Evidence.** The court reads the commit's diff and its Entire checkpoint, which holds the prompt the author gave the coding agent. Both go into Cognee.
+2. **Charge.** The court recalls its rules and picks the one the commit most clearly breaks.
+3. **Precedent check.** The court looks in the graph for a case the room decided under that rule.
+   - If there is one in force, the judge rules now and cites it.
+   - If there is none, both lawyers argue, the judge explains the rule, and the room votes. A tie acquits.
+4. **Verdict.** The ruling is written to Cognee as a new case and read back before the screen calls it entered.
+
+The model does not get to decide what counts as precedent. `court/precedent.py` reads the graph again and checks that the case is real, was voted on by the room, is under the same rule, and is still in force. Sample cases never count. The judge's own earlier rulings never count. An earlier acquittal cannot be used to convict.
+
+## How memory is used
+
+Everything is in one Cognee dataset, `court`, stored on disk. There are two sample sources: `data/court_rules.md` (seven rules and the court's procedure) and `data/case_law.md` (three invented past cases). Entire checkpoints are a third source.
+
+| Cognee operation | In the court | Without it |
+|---|---|---|
+| remember | Rules, evidence and every verdict are entered | The room's decision is gone after a restart, so people vote on the same thing again |
+| recall | Lawyers and judge get the rules, evidence and past cases they may cite | No trial. The court stops with "memory returned no evidence" |
+| improve | An appeal rates a case badly and Cognee lowers its weight | The appeal fails and the case stays in force |
+| forget | A case is expunged, with its appeal and both lawyers' notes on it | A case nobody wants keeps deciding later commits |
+
+Some details, for people who know Cognee:
+
+- **Writing.** We store each text with `cognee.add` and our own pipeline (`run_custom_pipeline`). It writes typed nodes and exact links, such as case, charged under, rule. No model guesses those links, because the judge rules on them. `cognee.remember` itself is called for the feedback in an appeal.
+- **Reading.** `cognee.recall` finds texts by meaning inside chosen node sets, and also reads the graph's links.
+- **Ontology.** `data/court_ontology.owl` lists the allowed kinds of node and link. Anything else is refused before it is written.
+- **Private notes.** Each lawyer keeps notes on what won or lost the room. They are in the same graph, but each lawyer's recall only covers their own.
+
+To see it fail without memory, start the server with `COURT_RECALL=off` and arraign a commit. `tests/test_cognee_off.py` checks the same thing.
+
+The code for all of this is in `court/memory.py`, `court/cases.py` and `court/sdk.py`.
+
+## How Entire is used
+
+- **As evidence.** For each commit on trial, the court runs `entire checkpoint explain` and stores the author's prompt next to the diff. The lawyers can compare what was asked with what was changed.
+- **To explain ourselves.** A decision from our own build is saved in `data/checkpoint_01M9XX81DC00DHPSRD626BM9GR.md` and loaded into Cognee. "Ask the clerk" answers questions about how the court was built and names the checkpoint.
+- **To build this.** We built with Claude Code and Entire. Commits made in a tracked session carry an `Entire-Checkpoint` line. Some do not have one, including the first import of the plan and sample data (`f4f99ba`).
+
 ## Run it
+
+You need Python 3.12, `uv`, `git` and the `entire` command.
 
 ```
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt
-make load     # the statutes and the sample cases, no LLM
+make load     # the rules, the sample cases and the checkpoint. No model calls
 make run      # http://localhost:8100
-make test     # throwaway stores and a stub model
+make test     # throwaway stores and a stub model. No paid calls
 ```
 
-Trials need a model. Put `LLM_PROVIDER`, `LLM_MODEL`, `LLM_ENDPOINT` and `LLM_API_KEY`, and the `EMBEDDING_*` settings, in an env file outside the repo and point `COURT_ENV_FILE` at it.
+A trial needs a model. Put `LLM_PROVIDER`, `LLM_MODEL`, `LLM_ENDPOINT`, `LLM_API_KEY` and the `EMBEDDING_*` settings in an env file outside the repo, and point `COURT_ENV_FILE` at it.
 
 | Variable | Meaning |
 |---|---|
 | `COURT_DOCKET_REPO` | The repo whose commits are tried. Default: this one |
 | `COURT_STORE` | Where Cognee keeps its data. Default: `.cognee_store/` |
-| `COURT_HOST` | The address to listen on. Default: `127.0.0.1`. The API has no login |
+| `COURT_HOST` | The address to listen on. Default: `127.0.0.1` |
 | `COURT_RECALL=off` | Switches recall off, to show that nothing works without it |
 
-Stop the server before `make load` or `demo_cli.py ask`: the store allows one process at a time.
+Stop the server before `make load`. The store allows one process at a time.
 
-The API is described in `docs/api-contract.md` and the design in `CLAUDE.md`.
+To look at the screen without a server or a model, see `web/README.md`. The API is in `docs/api-contract.md`.
+
+## Spending limits
+
+Every paid model call is counted in `court/budget.py`. The court sets aside the most a call could cost before sending it, then replaces that with the real cost. When the limit is reached, the call is not made and the screen says so. The count is kept on disk, so a restart does not reset it.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `COURT_BUDGET_TOTAL` | 10 | Dollars the whole court may spend |
+| `COURT_BUDGET_DEVICE` | 5 | Dollars one device may spend |
+
+If the price of the model is unknown, the court will not call it. Set `COURT_PRICE_IN` and `COURT_PRICE_OUT`, in dollars per million tokens. To see what was spent, run `python -m court.budget`.
+
+## Timing
+
+One run with the real model (`openai/gpt-6-luna`) on December 15, 2026 at 2:38 PM:
+
+| Step | Seconds |
+|---|---|
+| Arraignment until the vote opens | 20.5 |
+| Server restart | 3.9 |
+| Ruling by precedent, no vote | 6.5 |
+
+That is one run, not an average. More runs are in [docs/measurements.md](docs/measurements.md).
+
+## What it does not do
+
+- It does not block a merge or comment on a pull request. A person picks the commit to try.
+- It does not open a GitHub issue after a guilty verdict. The code and its tests are in `court/actions.py`, but trials do not call it yet.
+- It has no MCP server.
+- It holds one trial at a time. A restart during a trial ends that trial and its votes. Verdicts are kept, even when the server stops while one is being written.
+- It reads the first 5,000 characters of a commit's change and the first 1,500 of its prompt. A large commit is judged on part of itself.
+- An appeal stops the judge from following a case because of the link it adds to the graph. The lower weight from `improve` is stored, but our recall does not sort by it yet.
+- The judge can be wrong. That is why a case can be appealed or expunged.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `court/` | The court: memory, trial, precedent, clerk, budget |
+| `server.py` | The web API |
+| `web/` | The court screen and the phone voting page |
+| `data/` | The sample sources, the ontology and the decision checkpoint |
+| `tests/` | Tests, including restarts in separate processes |
+| `docs/` | API contract, measurements, demo script, submission text |
