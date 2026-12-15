@@ -175,6 +175,12 @@
 
   const CROWD = ["#e9b44c", "#5fa8a0", "#b98ad0", "#d96c75", "#7fae5b", "#6d94cf", "#ead9b8", "#d58a4e", "#8e9aa6"];
 
+  // Most of the way from a coat colour to the colour of the pews.
+  function muted(hex) {
+    const to = [0x5e, 0x41, 0x2a];
+    return "#" + [1, 3, 5].map((at, i) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.2 + to[i] * 0.8).toString(16).padStart(2, "0")).join("");
+  }
+
   function paddle(guilty) {
     const s = svg("svg", { viewBox: "0 0 78 62", class: "paddle", "aria-hidden": "true" });
     rect(s, 35, 36, 8, 26, "#d9b98a");
@@ -271,7 +277,9 @@
     }
 
     // Three rows of pews. Row by row, so each pew hides the laps of its own row.
-    const REGULARS = { "0:2": "vest", "1:5": "hoodie", "1:12": "matcha", "2:4": "dog", "2:13": "vest" };
+    // Half the seats are taken. The others stay empty until there are more votes
+    // than people sitting, so the room fills up as it votes.
+    const REGULARS = { "0:2": "vest", "1:5": "hoodie", "1:11": "matcha", "2:4": "dog", "2:14": "vest" };
     const seats = [];
     for (let r = 0; r < 3; r++) {
       const top = 722 + r * 70;
@@ -281,11 +289,21 @@
         const gap = r === 0 ? x > 400 && x < 966 : x > 640 && x < 768;
         if (gap) continue;
         const color = CROWD[(i * 5 + r * 4 + 45) % CROWD.length];
-        const seat = place(stage, Court.creature("back", color), x, top - 44, size, "seat");
         const regular = REGULARS[`${r}:${i}`];
+        const coat = regular === "dog" ? "#c08a55" : color;
+        const taken = Boolean(regular) || (i + r) % 2 === 0;
+        const seat = place(stage, Court.creature("back", muted(coat)), x, top - 44, size, "seat");
         // Regulars look round at us; everyone else faces the bench until they vote.
-        if (regular) seat.classList.add("regular");
-        seat.appendChild(Court.creature(regular || "face", regular === "dog" ? "#c08a55" : color));
+        if (regular) {
+          seat.classList.add("regular");
+          const calm = Court.creature(regular, muted(coat));
+          calm.classList.add("calm");
+          seat.append(calm);
+        }
+        if (!taken) seat.classList.add("spare");
+        const awake = Court.creature(regular || "face", coat);
+        awake.classList.add("awake");
+        seat.append(awake);
         if (x >= 0 && x < 1370) seats.push(seat);
       }
       const pew = layer(stage, X, top, W, r === 2 ? 240 : 72, "pew");
@@ -294,10 +312,9 @@
       for (let x = X; x < X + W; x += 164) rect(pew, x, top + 22, 148, 36, "#331d0f", 2);
       if (r > 0) rect(pew, 690, top, 70, 240, "#8d3b34");
     }
-    // A fixed scatter, so votes pop up all over the room rather than left to right.
-    // Seats behind the tally come last, so no paddle hides while others are free.
-    const hidden = (s) => parseFloat(s.style.left) > 330 && parseFloat(s.style.left) < 1050 && parseFloat(s.style.top) < 790;
-    const order = seats.map((s, i) => [((i * 29) % 97) + (hidden(s) ? 100 : 0), s]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+    // A fixed scatter, so votes pop up all over the room. Taken seats go first.
+    const order = seats.map((s, i) => [((i * 29) % 97) + (s.classList.contains("spare") ? 100 : 0), s])
+      .sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 
     // Stands one creature per reported vote and sits them down if a vote moves.
     function setVotes(guilty, notGuilty) {
