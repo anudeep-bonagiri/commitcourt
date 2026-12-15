@@ -8,8 +8,17 @@
   const { api, el, caseName } = Court;
   const $ = (id) => document.getElementById(id);
   const stage = $("stage");
+  const params = new URLSearchParams(window.location.search);
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const POLL_MS = 2000;
+  // The example keeps its own note, so coming back from it is not taken for a restart.
+  const STARTED = Court.isMock ? "court.started.mock" : "court.started";
+  const EXAMPLE = "?mock=1&example=1";
+  function watchLink() {
+    const a = el("a", "watch visitor-only", "Watch an example trial");
+    a.href = EXAMPLE;
+    return a;
+  }
 
   // ---------- stage ----------
   const shelf = el("div", "shelf");
@@ -306,6 +315,7 @@
     if (r.status === "entering") facts.append(el("p", "dim", "Being entered into the court's memory."));
     if (r.status === "entered") facts.append(el("p", "dim", `Entered as case ${r.number}.`));
     if (r.status === "failed") facts.append(el("p", "bad", "This ruling could not be saved to memory."));
+    if (t.phase === "closed" && !Court.isMock) facts.append(watchLink());
     box.replaceChildren(el("div", "stamp", r.verdict), el("h2", "", caseName(r)), facts);
   }
 
@@ -397,7 +407,7 @@
       cast.judge.classList.remove("speaking");
     }
     if (g !== gen) return;
-    show.done.ruling = JSON.stringify([latest().ruling, latest().issue, latest().seconds]);
+    show.done.ruling = JSON.stringify([latest().ruling, latest().issue, latest().seconds, latest().phase]);
     if (byPrecedent && t.ruling.verdict === "GUILTY") {
       cast.judge.classList.add("relieved");
       $("relief").hidden = false;
@@ -492,6 +502,7 @@
       ? `This room last decided ${caseName(last)}: ${last.verdict}${last.decided_by === "precedent" ? ", by precedent" : `, ${last.guilty} to ${last.not_guilty}`}.`
       : "This room has not decided a case yet."));
     out.push(docketButton("Pick a commit"));
+    if (!Court.isMock) out.push(watchLink());
     return out;
   }
 
@@ -554,17 +565,24 @@
 
   // ---------- server up, down, restarted ----------
   let restarted = null;
+  // An outage first offers nothing but the dark room. A page that never reached a
+  // court offers the example after 10 seconds. One that had a court waits 25, so
+  // a planned restart passes without it.
+  const everConnected = () => Boolean(state) || Boolean(sessionStorage.getItem(STARTED));
   function paintNotice(message) {
     const n = $("notice");
+    const watch = n.querySelector(".watch");
+    const gone = down ? Math.floor((Date.now() - down.since) / 1000) : 0;
+    watch.hidden = Court.isMock || !down || gone < (everConnected() ? 25 : 10);
     if (down) {
       n.className = "bad";
-      n.textContent = `${down.message} Trying again. ${Math.floor((Date.now() - down.since) / 1000)} s`;
+      $("notice-text").textContent = `${down.message} Trying again. ${gone} s`;
       n.hidden = false;
       return;
     }
     if (message) {
       n.className = message.bad ? "bad" : "good";
-      n.textContent = message.text;
+      $("notice-text").textContent = message.text;
       n.hidden = false;
       clearTimeout(restarted);
       restarted = setTimeout(() => { if (!down) n.hidden = true; }, message.bad ? 9000 : 14000);
@@ -640,9 +658,9 @@
     const before = state;
     state = next;
     const t = next.trial;
-    const seen = sessionStorage.getItem("court.started");
+    const seen = sessionStorage.getItem(STARTED);
     const isRestart = Boolean(seen) && seen !== String(next.started_at);
-    sessionStorage.setItem("court.started", String(next.started_at));
+    sessionStorage.setItem(STARTED, String(next.started_at));
     if ((t ? t.id : null) !== show.id || !before) reset(t ? t.id : null);
     if (t) {
       if (!show.known) {
@@ -661,7 +679,7 @@
       }
       if (t.ruling) enqueue("ruling", rule);
       if (show.done.ruling && t.ruling) {
-        const key = JSON.stringify([t.ruling, t.issue, t.seconds]);
+        const key = JSON.stringify([t.ruling, t.issue, t.seconds, t.phase]);
         if (key !== show.done.ruling) { show.done.ruling = key; paintVerdict(t); paintHolding(t); }
       }
     }
@@ -678,14 +696,17 @@
   async function poll() {
     if (polling) return;
     polling = true;
+    const asked = Date.now();
     try {
       const next = await api.state();
       down = null;
+      $("stage").querySelector("main").inert = false;
       paintNotice();
       apply(next);
     } catch (err) {
-      if (!down) down = { since: Date.now() };
+      if (!down) down = { since: asked };
       down.message = err.message;
+      $("stage").querySelector("main").inert = err.unreachable;
       if (err.unreachable) stage.dataset.power = "off"; // the server is down, so the lights are too
       paintNotice();
     } finally {
@@ -1045,8 +1066,15 @@
       $("mock").hidden = false;
       $("mock-restart").addEventListener("click", () => { Court.mock.restart(); poll(); });
     }
+    document.querySelectorAll(".watch").forEach((n) => { n.href = EXAMPLE; });
     paintPresenter();
     await poll();
+    if (Court.isMock && params.get("example") === "1") {
+      // Asked for from the live page: start at once, on the first mock commit.
+      const d = await api.docket();
+      await api.arraign(d.commits[0].sha);
+      await poll();
+    }
     // No story over an outage or a running trial.
     if (state && !down && !state.trial) intro();
   }
