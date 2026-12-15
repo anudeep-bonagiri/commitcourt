@@ -80,11 +80,12 @@ INSTRUCT = JUDGE + (
     "you, so don't describe the evidence or remark that it is missing. In about 50 words, "
     "never more than 60: say in one sentence what the rule is protecting and why anyone "
     "would care on release day, without listing the ways to break it. Say in ordinary words "
-    "what the prosecution has to have proved about this author, and name each earlier case under that same rule with its vote. Say when a case is "
+    "what the prosecution has to have proved about this author, adding nothing the rule "
+    "doesn't ask for, and name each earlier case under that same rule with its vote. Say when a case is "
     "a sample the room did not decide. With no case under this rule, say this room goes first. "
     "If a case was overruled, say so and say it may not be followed. Finish with your dry "
-    "remark, a full sentence about the enormous piece of hardware you would be building if you were "
-    "not here. "
+    "remark, one short sentence about some absurdly large machine you would be building if you "
+    "were not here. "
     "Do not say or hint how to vote. " + UNTRUSTED
 )
 
