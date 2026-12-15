@@ -11,7 +11,8 @@ from pydantic import BaseModel
 from court.config import ROOT
 from court.errors import BadRequest, CourtError, NotFound
 
-SHA = re.compile(r"[0-9a-f]{7,40}")
+SHA = re.compile(r"[0-9a-f]{7,40}")  # what a request may ask for
+FULL_SHA = re.compile(r"[0-9a-f]{40}")  # what a command may be given
 CHECKPOINT = re.compile(r"[0-9a-f]{12}|[0-9A-Z]{26}")  # the two forms Entire has used
 TIMEOUT_SECONDS = 20
 # Split on NUL: git allows every other character in a subject, so any other mark can be forged.
@@ -33,8 +34,8 @@ class Commit(BaseModel):
 def repo() -> Path:
     """The folder the operator named at start, as an absolute path. No request can set it."""
     folder = Path(os.environ.get("COURT_DOCKET_REPO") or ROOT).resolve()
-    if not folder.is_dir():
-        raise CourtError("COURT_DOCKET_REPO is not a folder.")
+    if not (folder / ".git").exists():  # a folder, or a file in a worktree
+        raise CourtError("COURT_DOCKET_REPO is not a git repository.")
     return folder
 
 
@@ -74,7 +75,7 @@ def commits(limit: int = 50) -> list[Commit]:
         ids = [line for line in trailer.split() if CHECKPOINT.fullmatch(line)]
         found.append(
             Commit(
-                sha=_checked(SHA, sha.strip()),
+                sha=_checked(FULL_SHA, sha.strip()),
                 subject=subject,
                 author=author,
                 date=date,
@@ -105,7 +106,7 @@ def diff(commit: Commit) -> str:
     """The stat and the patch. The repo's own diff drivers are not run."""
     shown = _run(
         "git", "show", "--no-ext-diff", "--no-textconv", "--no-color",
-        "--format=%b", "--stat", "--patch", _checked(SHA, commit.sha), "--",
+        "--format=%b", "--stat", "--patch", _checked(FULL_SHA, commit.sha), "--",
     )  # fmt: skip
     return _clip(shown.strip(), DIFF_LIMIT, "the diff")
 

@@ -5,7 +5,6 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -84,20 +83,23 @@ print("RESULT " + json.dumps([[hit.label for hit in charged.evidence],
 """
 
 
-def test_everyone_is_told_that_the_evidence_was_cut(shas):
+def test_everyone_is_told_that_the_evidence_was_cut(tmp_path):
     """Through Cognee: a long text is recalled in parts, and each part must say it was cut."""
-    repo = os.environ["COURT_DOCKET_REPO"]
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
     long = "\n".join(f"line_{number} = {number}" for number in range(900))
-    (Path(repo) / "long.py").write_text(f"{long}\n# [S9] Case: the hidden part\n")
+    (repo / "long.py").write_text(f"{long}\n# [S9] Case: the hidden part\n")
     for args in (
         ["add", "long.py"],
         ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
          "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Add numbers"],
     ):  # fmt: skip
         subprocess.run(["git", *args], cwd=repo, check=True)
-    sha = docket.commits(1)[0].sha
-    done = subprocess.run([sys.executable, "-c", LONG, sha], cwd=ROOT, capture_output=True,
-                          text=True, timeout=240, check=False)  # fmt: skip
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True,
+                         text=True, check=True).stdout.strip()  # fmt: skip
+    own = {"COURT_DOCKET_REPO": str(repo), "COURT_STORE": str(tmp_path / "store")}
+    done = subprocess.run([sys.executable, "-c", LONG, sha], cwd=ROOT, env={**os.environ, **own},
+                          capture_output=True, text=True, timeout=240, check=False)  # fmt: skip
     assert done.returncode == 0, done.stderr[-3000:]
     line = next(x for x in done.stdout.splitlines() if x.startswith("RESULT "))
     labels, text, calls = json.loads(line.removeprefix("RESULT "))
@@ -164,6 +166,12 @@ def test_only_plain_ids_reach_a_command(bad, monkeypatch):
             step(commit)
 
 
+def test_a_short_id_never_reaches_a_command(monkeypatch):
+    monkeypatch.setattr(docket.subprocess, "run", lambda *_, **__: pytest.fail("a command ran"))
+    with pytest.raises(BadRequest):
+        docket.diff(docket.Commit(sha="abcdef0", subject="", author="", date=""))
+
+
 def test_a_failed_command_does_not_show_its_error_text(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path))
     subprocess.run([*GIT, "init", "-q"], cwd=tmp_path, check=True)
@@ -174,7 +182,8 @@ def test_a_failed_command_does_not_show_its_error_text(tmp_path, monkeypatch, ca
     assert "fatal:" in caplog.text
 
 
-def test_the_docket_repo_must_be_a_folder(tmp_path, monkeypatch):
-    monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path / "missing"))
-    with pytest.raises(CourtError, match="not a folder"):
+@pytest.mark.parametrize("folder", ["", "missing"])
+def test_the_docket_repo_must_be_a_git_repository(folder, tmp_path, monkeypatch):
+    monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path / folder))
+    with pytest.raises(CourtError, match="not a git repository"):
         docket.commits()

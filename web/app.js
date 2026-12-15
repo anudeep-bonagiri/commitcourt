@@ -1076,7 +1076,7 @@
     }
   });
 
-  const vote = new URL("vote.html", window.location.href);
+  const vote = new URL("/vote.html", window.location.origin);
   if (Court.isMock) vote.search = "?mock=1";
   $("mini-vote").href = $("vote-here").href = vote.href;
   function paintVoteAddress() {
@@ -1085,7 +1085,11 @@
       return;
     }
     $("vote-url").textContent = "Scan to vote";
-    $("vote-address").append(vote.host, el("wbr"), vote.pathname);
+    const host = el("span");
+    const page = el("span");
+    host.textContent = vote.host;
+    page.textContent = vote.pathname;
+    $("vote-address").append(host, el("wbr"), page);
     const rows = Court.qr(vote.href);
     if (!rows) return; // too long for a code: the address above still works
     const NS = "http://www.w3.org/2000/svg";
