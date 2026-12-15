@@ -328,7 +328,7 @@
       const text = e.score !== undefined && pointed(e) ? `${e.label}, ${e.score.toFixed(2)}` : e.label;
       const size = gold ? (route.length ? 25 * big : 14) : 12, weight = gold ? 700 : 500;
       const dx = e.t.sx - e.s.sx, dy = e.t.sy - e.s.sy, d = Math.hypot(dx, dy) || 1, w = width(text, size, weight), h = size * 1.3 * u;
-      if (!text || d - badge(e.s) - badge(e.t) < w + 14 * u) return;
+      if (!text || (!pointed(e) && d - badge(e.s) - badge(e.t) < w + 14 * u)) return;
       let angle = Math.atan2(dy, dx);
       if (Math.abs(angle) > Math.PI / 2) angle += Math.PI;
       const off = -h * (gold ? 0.95 : 0.62);
@@ -372,7 +372,7 @@
 
     function panel(n) {
       const wide = 330 * u, pad = 14 * u, room = wide - pad * 2;
-      const name = wrap(n.label, 17, 700, room, 2), text = n.text ? wrap(n.text, 14, 500, room, 7) : [];
+      const name = wrap(n.label, 17, 700, room, 2), text = n.text ? wrap(n.text.length < 240 ? n.text : `${n.text}…`, 14, 500, room, 7) : [];
       const kind = KIND[n.kind].name === "Other" ? n.type.charAt(0).toUpperCase() + n.type.slice(1) : KIND[n.kind].name;
       const facts = n.words ? `${kind}, ${n.words} ${n.words === 1 ? "word" : "words"} remembered` : kind;
       const h = pad * 2 + name.length * 22 * u + 24 * u + text.length * 19 * u;
@@ -431,6 +431,7 @@
       for (const n of route) plate(n, true, 1);
       for (const e of steps) relation(e, lift, true);
       if (focus && !route.includes(focus)) plate(focus, false, 1);
+      for (const e of [...alike, ...edges]) if (!steps.includes(e) && pointed(e)) relation(e, 1, false);
       if (!route.length) {
         // Cited items first, then the nearest, with rules, cases and commits ahead of the rest.
         const rank = (n) => (lit.has(n) ? 9 : 0) + n.near + (n.kind === "other" ? 0 : 0.6);
@@ -439,7 +440,7 @@
         for (const n of nodes) taken.push(box(n.sx, n.sy, badge(n) * 1.6, badge(n) * 1.6));
         for (const n of named) if (room && n !== focus && plate(n, lit.has(n), lit.has(n) ? 1 : 0.6 + n.near * 0.4)) room--;
       }
-      for (const e of [...edges, ...alike]) if (!steps.includes(e) && (pointed(e) || !route.length)) relation(e, pointed(e) ? 1 : 0.8, false);
+      for (const e of [...edges, ...alike]) if (!route.length && !pointed(e)) relation(e, 0.8, false);
 
       if (steps.length && !still && lift > 0.95) {
         const t = (now / 900) % steps.length, i = Math.floor(t), a = route[i], b = route[i + 1], p = t % 1;
