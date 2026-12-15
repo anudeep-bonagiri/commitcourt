@@ -48,7 +48,8 @@ AIMS = {
     "the record leaves about whether that fact is the offence charged, and lean on it, with "
     "what the author was up against, disclosed or left alone. Never say the charge is proven, "
     "that the rule covers this, or that a narrow conviction would do. Your last sentence asks "
-    "the room to vote not guilty and gives that doubt as the reason.",
+    "for a not guilty vote and gives the plain fact behind it, without the words doubt or "
+    "record.",
 }
 
 JUDGE = (
