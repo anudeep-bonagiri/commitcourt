@@ -122,6 +122,15 @@
     return b;
   }
 
+  // Rules and cases before evidence, each once: they are what the room must see.
+  function distinct(list) {
+    const seen = new Set();
+    const rank = { case: 0, statute: 1 };
+    return (list || [])
+      .filter((c) => { const k = `${c.kind}|${c.label}`; return !seen.has(k) && seen.add(k); })
+      .sort((a, b) => (rank[a.kind] ?? 2) - (rank[b.kind] ?? 2));
+  }
+
   // A cited rule or case leaves the shelf; evidence leaves the clerk's desk.
   function fly(c, toX) {
     if (still.matches) return;
@@ -165,9 +174,11 @@
     box.dataset.state = "said";
     const words = el("div", "words");
     const chips = el("div", "chips");
-    const cites = speech.citations || [];
+    const all = distinct(speech.citations);
+    const cites = all.slice(0, 3);
     cites.forEach((c) => chips.append(chip(c)));
     if (!cites.length) chips.append(el("span", "none", "No rule or case cited"));
+    if (all.length > 3) chips.append(el("span", "none", `+${all.length - 3} more`));
     words.textContent = speech.text;
     box.replaceChildren(panelHead(who), words, chips);
     const more = el("button", "more", "Read in full");
@@ -187,7 +198,7 @@
         await pause(800);
         chips.children[i].classList.remove("wait");
       }
-      if (!cites.length) chips.firstChild.classList.remove("wait");
+      [...chips.children].forEach((c) => c.classList.remove("wait"));
     })();
     await type(words, speech.text, g);
     actor.classList.remove("speaking");
@@ -259,7 +270,7 @@
     more.addEventListener("click", () => (t.prosecution ? openArguments(t) : openSpeech("The ruling", { text: rulingWords(t), citations: (t.instructions || {}).citations })));
     head.append(more);
     const chips = el("div", "chips");
-    ((t.instructions && t.instructions.citations) || []).slice(0, 3).forEach((c) => chips.append(chip(c)));
+    distinct(t.instructions && t.instructions.citations).slice(0, 3).forEach((c) => chips.append(chip(c)));
     if (t.issue) {
       let url = null;
       try { url = new URL(t.issue.url); } catch (err) { /* no link */ }
@@ -737,7 +748,7 @@
   function speechBody(speech) {
     const d = el("div", "full");
     d.append(el("p", "long", speech.text));
-    (speech.citations || []).forEach((c) => d.append(chip(c)));
+    distinct(speech.citations).forEach((c) => d.append(chip(c)));
     return d;
   }
   function openSpeech(title, speech) { openSheet("speech", title, speechBody(speech)); }
