@@ -20,7 +20,7 @@
   // One creature on a 96 x 84 grid: body, two stubby arms, four legs, square eyes.
   Court.creature = function creature(kind, color) {
     const root = svg("svg", { viewBox: "0 0 96 84", class: `creature ${kind}`, "aria-hidden": "true" });
-    const suit = { prosecutor: "#1a1a1a", judge: "#1d1a22" }[kind] || color;
+    const suit = { prosecutor: "#1a1a1a", judge: "#1d1a22", defense: "#0b6b55" }[kind] || color;
     const legs = svg("g", { class: "legs" }, root);
     for (const x of [20, 33, 55, 68]) rect(legs, x, 54, 8, 18, suit);
     const body = svg("g", { class: "body" }, root);
@@ -36,7 +36,10 @@
       line(body, "M41.5 53 L54.5 39", "#fff", 2.6);
     }
     if (kind === "defense") {
-      svg("path", { d: "M44 38h8l-2 5 3 9-5 4-5-4 3-9z", fill: "#f6d365" }, body);
+      rect(body, 16, 36, 64, 20, suit);
+      // A six-sided knot: one hooked strand, turned six times.
+      for (let turn = 0; turn < 360; turn += 60)
+        line(body, "M-2.7 1.5V-4.6L2.2-7.4A3.2 3.2 0 0 1 6.6-3.4", "#fff", 1.6).setAttribute("transform", `translate(48 46) rotate(${turn}) scale(.92)`);
     }
     if (kind === "judge") {
       rect(body, 16, 32, 64, 24, suit); // the robe
@@ -255,7 +258,7 @@
     rect(dock, 628, 562, 184, 12, WOOD.benchTop);
 
     const prosecution = place(stage, Court.creature("prosecutor", "#f5f2ec"), 356, 494, 138, "counsel prosecution");
-    const defense = place(stage, Court.creature("defense", "#4b8fd2"), 914, 494, 138, "counsel defense");
+    const defense = place(stage, Court.creature("defense", "#17a583"), 914, 494, 138, "counsel defense");
 
     const rail = layer(stage, X, 626, W, 56, "rail");
     for (let x = X; x < X + W; x += 26) if (x < 636 || x > 792) rect(rail, x, 636, 8, 44, WOOD.rail);
