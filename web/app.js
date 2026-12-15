@@ -471,6 +471,8 @@
     const before = `${stage.dataset.open} ${stage.dataset.side}`;
     stage.dataset.open = open || "";
     stage.dataset.side = right ? "right" : "left";
+    // The tail shows only where it can reach the one whose words these are.
+    stage.dataset.tail = { prosecution: right ? "" : "prosecution", defense: right ? "defense" : "", instructions: "judge", brief: "judge", ruling: "judge" }[open] || "";
     for (const k in BOXES) $(BOXES[k]).classList.toggle("open", k === open);
     if (open && before !== `${open} ${stage.dataset.side}`) fit($(BOXES[open]));
   }
