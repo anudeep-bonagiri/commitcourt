@@ -1,16 +1,16 @@
 # Security
 
-Scanned on December 15, 2026 with the Snyk command line 1.1309.1. "Before" is the first scan and "after" is the last one that day.
+Scanned on December 15, 2026 with the Snyk command line 1.1309.1. "First" and "last" are the first and the last scan that day.
 
 ## Results
 
 | Scan | | Critical | High | Medium | Low |
 |---|---|---|---|---|---|
-| Packages (`requirements.txt`, 173 dependencies) | before | 2 | 5 | 9 | 1 |
-| | after | 2 | 5 | 9 | 1 |
-| Code (`court/`, `server.py`, `web/`, `tests/`) | before | 0 | 0 | 2 | 1 |
-| | after | 0 | 0 | 2 | 1 |
-| Code with the API guard and the Vercel function, not merged here yet | once | 0 | 1 | 2 | 2 |
+| Packages (`requirements.txt`, 173 dependencies) | first | 2 | 5 | 9 | 1 |
+| | last | 2 | 5 | 9 | 1 |
+| Code, whole repository | last, 3:46 PM | 0 | 1 | 0 | 2 |
+
+We fixed three findings in the court's own code: two about commands and one about the voting address on the page. In `court/`, `server.py` and `web/` one low finding is left. The other two are in the Vercel function and in a test.
 
 Package counts are distinct issues. No Snyk finding is suppressed, and there is no `.snyk` file.
 
@@ -26,32 +26,38 @@ None of the seven critical and high findings has a fixed release, so no pin was 
 
 One medium finding has a fix: gunicorn 27.0.0. Cognee 1.6.13 requires a version below 24, and we run uvicorn, so gunicorn is never started.
 
-## Code: no finding is a real weakness
+## Code: fixed
 
-| Finding | Why not |
+| Finding | What changed |
 |---|---|
-| Command injection, `court/sdk.py` (2 medium) | The value is `COURT_DOCKET_REPO`, set by the operator. It is the working folder of `git` and `entire`, not part of a command. Arguments go as a list and no shell is used. |
-| Path traversal, `court/config.py` (1 low) | The value is `COURT_STORE`, set by the operator. No request can change it. |
+| Command injection, `court/docket.py` (2 medium) | Only a full commit id or a checkpoint id of a known form reaches a command, and the docket folder must be a git repository. Arguments go as a list and no shell is used. |
+| Voting address, `web/app.js` | The address is built from the page's own origin and written as text. |
+
+## Code: still reported
+
+| Finding | Why we left it |
+|---|---|
 | Request forgery, `deploy/vercel/api` (1 high) | The host comes from a server setting. The path must match one of nine fixed paths exactly, and redirects are not followed. |
+| Path traversal, `court/config.py` (1 low) | The value is the store folder the operator picks. No request can change it. |
 | Hard-coded secret, `tests/test_vercel_proxy.py` (1 low) | An invented value for a stub server. |
 
 ## Review by hand: what Snyk did not find
 
-We read the guard, the budget and the Vercel function as an attacker would, and tried numbers 1 to 6 against the real code with a stub court or a throwaway repository. Number 7 comes from reading the code. No model was called. All seven are **open** until the suggested changes are merged. With the changes in a separate copy, the attacks in 1 to 6 no longer worked and the copy's test suite passed (120 tests).
+We read the guard, the budget and the Vercel function as an attacker would and found seven weaknesses. The fixes for all seven are in the code now. Number 2 is only closed for the presenter.
 
-| # | Risk | What we saw | Suggested change |
+| # | Risk | What we saw | What the code does now |
 |---|---|---|---|
-| 1 | Medium | Visitors can spend the whole budget through the clerk by dropping their cookie. The presenter then gets a 402. | `court/guard.py`: one daily limit for all clerk questions together. |
-| 2 | Medium | 300 new devices from one address in an hour lock out every new device there, the presenter's included. | `court/guard.py`: do not count the presenter. New phones at that address stay locked out. |
-| 3 | Medium | Two slow clerk questions can keep the presenter from closing the vote. | `court/guard.py`: three slots, one kept for the presenter. |
-| 4 | Medium | A commit message or diff can write its own `</sources>` and leave the block the judge is told not to obey. | `court/sdk.py`: a stricter `_fence`, used on the label too. |
-| 5 | Medium | A commit message with control characters can put a false commit on the docket, or make the docket fail. | `court/docket.py`: separate fields with NUL, which a commit message cannot hold. |
-| 6 | Low | The raw tunnel address serves the page, `/docs` and `/openapi.json` without the secret. | `court/guard.py`: check the secret on every path. |
-| 7 | Low | A failed `git` command shows its error text, which can name a local folder. | `court/docket.py`: log it and answer with a plain sentence. |
+| 1 | Medium | Visitors could spend the whole budget through the clerk by dropping their cookie. | **Closed.** All clerk questions together have a daily limit, and part of the budget is kept for trials. `court/guard.py`, `court/budget.py` |
+| 2 | Medium | 300 new devices from one address in an hour locked out every new device there, the presenter's included. | **Closed for the presenter,** who is no longer counted. **Open for the audience:** new phones at that address are still locked out until the hour passes. `court/guard.py` |
+| 3 | Medium | Two slow clerk questions could keep the presenter from closing the vote. | **Closed.** There are three slots, and one is kept for the presenter. `court/guard.py` |
+| 4 | Medium | A commit message or diff could close the block of sources and pose as something else. | **Closed.** Every label and text loses its angle brackets and source ids first. `clean` in `court/sdk.py` |
+| 5 | Medium | A commit message with control characters could put a false commit on the docket. | **Closed.** Fields are separated with NUL, which a commit message cannot hold. `court/docket.py` |
+| 6 | Low | The machine's own address served the page, `/docs` and `/openapi.json` without the secret. | **Closed.** The secret is checked on every path. `court/guard.py` |
+| 7 | Low | A failed `git` command showed its error text, which can name a local folder. | **Closed.** The text goes to the log and the screen gets a plain sentence. `court/docket.py` |
 
 ## Attacks that failed
 
-- Arraign, close, appeal and expunge need the presenter key. Without the proxy secret every API call is refused.
+- Arraign, close, appeal and expunge need the presenter key. When the proxy secret is set, every request without it is refused.
 - Commit text goes into the page as text, never as HTML, and the page's content policy blocks inline scripts.
 - We found no request that returns a key, a setting or a file outside `web/` and the docket repository.
 
