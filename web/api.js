@@ -93,5 +93,7 @@
     if (text != null) n.textContent = String(text);
     return n;
   };
+  // The name a commit's case has before it is decided, by the court's naming rule.
+  Court.trialName = (c) => (c.checkpoint_id ? `People v. checkpoint ${c.checkpoint_id.slice(-4)}` : `People v. commit ${c.sha.slice(0, 7)}`);
   Court.caseName = (c) => c.name || c.title || `Case ${c.number}`;
 })();

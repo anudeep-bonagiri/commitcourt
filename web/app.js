@@ -492,17 +492,11 @@
   function paintHead() {
     const t = state && state.trial;
     const head = $("trial-head");
-    const key = t ? t.id + t.commit.sha + (t.commit.checkpoint_id || "") : "";
+    const name = t ? (t.ruling && t.ruling.name) || Court.trialName(t.commit) : "";
+    const key = t ? `${t.id} ${name}` : "";
     if (head.dataset.key === key) return;
     head.dataset.key = key;
-    if (!t) { head.replaceChildren(); return; }
-    const c = t.commit;
-    const meta = el("div", "meta");
-    meta.append(el("code", "", c.sha.slice(0, 7)), el("span", "", c.author),
-      el("span", "", c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"));
-    const title = el("strong", "", c.subject);
-    title.title = c.subject;
-    head.replaceChildren(el("small", "", "On trial"), title, meta);
+    head.replaceChildren(...(t ? [el("strong", "", name), el("span", "", t.commit.subject)] : []));
   }
 
   function paintTally() {
@@ -782,6 +776,14 @@
     fact("Sentence", c.sentence);
     fact("Source", c.source === "room" ? "Decided in this room" : "Sample case");
     fact("Status", STATUS[c.status] || c.status);
+
+    // The case does not carry its commit, so find it on the docket by name.
+    api.docket().then((d) => {
+      const hits = (d.commits || []).filter((x) => Court.trialName(x) === caseName(c));
+      if (hits.length !== 1) return;
+      fact("Commit hash", hits[0].sha);
+      fact("Checkpoint", hits[0].checkpoint_id);
+    }).catch(() => { /* the case still reads without them */ });
 
     const status = el("div");
     const reason = el("textarea");
