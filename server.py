@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from court import cases, docket, memory
+from court import cases, clerk, docket, memory
 from court.config import ROOT
 from court.errors import CourtError
 from court.trial import Courtroom, Tally, Trial
@@ -64,6 +64,15 @@ class ExpungeBody(Body):
     number: CaseNumber
 
 
+class AppealBody(Body):
+    number: CaseNumber
+    reason: Annotated[str, Field(min_length=3, max_length=500)]
+
+
+class ClerkBody(Body):
+    question: Annotated[str, Field(min_length=3, max_length=500)]
+
+
 @app.exception_handler(CourtError)
 async def court_error(_: Request, error: CourtError) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=error.status)
@@ -107,6 +116,21 @@ def vote(body: VoteBody) -> dict[str, Tally]:
 @app.post("/api/close")
 def close(_: CloseBody | None = None) -> Trial:
     return room.close()
+
+
+@app.post("/api/appeal")
+def appeal(body: AppealBody) -> cases.Case:
+    return room.appeal(body.number, body.reason)
+
+
+@app.post("/api/expunge")
+def expunge(body: ExpungeBody) -> dict[str, int]:
+    return {"expunged": room.expunge(body.number)}
+
+
+@app.post("/api/clerk")
+def ask_clerk(body: ClerkBody) -> clerk.Answer:
+    return clerk.ask(body.question)
 
 
 @app.get("/api/graph")

@@ -23,6 +23,11 @@ FIXED = {
     "COGNEE_SKIP_CONNECTION_TEST": "true",
     # An appeal is a feedback signal. The other stages rewrite sessions with an LLM.
     "IMPROVE_AUTO_ENABLED": "false",
+    "IMPROVE_STAGES_DISABLED": (
+        "persist_agent_traces,extract_agent_context,distill_sessions,"
+        "update_user_preferences,review_conflicts,global_context_index"
+    ),
+    "CACHING": "true",
 }
 _configured = False
 

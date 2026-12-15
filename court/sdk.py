@@ -6,9 +6,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from court import cases, docket, memory, model, prompts
-from court.cases import EVIDENCE, LAW, NOTES, PRECEDENT, Case
+from court.cases import EVIDENCE, LAW, NOTES, PRECEDENT, ROOM, Case
 from court.docket import Commit
-from court.errors import CourtError, NotFound
+from court.errors import Conflict, CourtError, NotFound
 from court.memory import Hit, Link, Node
 
 QUOTE_LIMIT = 280
@@ -292,6 +292,26 @@ def notes_for(case: Case, prosecution: Speech, defense: Speech) -> dict[str, str
             ("defense", defense, not won),
         )
     }
+
+
+def appeal(number: int, reason: str) -> Case:
+    """The room overturns a case. It stays on the record, but no one may follow it."""
+    view = memory.graph()
+    case = cases.get(number)
+    if case.status == "overruled":
+        raise Conflict(f"{case.name} was already overruled.")
+    record = view.nodes[case.node.id]["text"]
+    # cognee.improve first: if it fails, the case is untouched and the appeal can be retried.
+    memory.weaken(case.node.id, f"Is {case.name} still good law?", record, reason)
+    node = Node("Appeal", str(number), name=f"Appeal of {case.name}", text=reason)
+    memory.enter(
+        f"appeal:{number}",
+        f"On appeal the room overruled {case.name}. Reason: {reason}",
+        node_sets=[PRECEDENT, ROOM],
+        about=node,
+        links=[Link(node, "overrules", case.node)],
+    )
+    return cases.get(number)
 
 
 def expunge(number: int) -> int:

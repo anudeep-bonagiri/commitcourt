@@ -8,6 +8,7 @@ they are written as they are and not guessed from the wording by a model.
 
 import asyncio
 import json
+import logging
 import os
 import threading
 from dataclasses import dataclass, field
@@ -23,6 +24,8 @@ from court.errors import MemoryUnavailable
 
 DATASET = "court"
 TIMEOUT_SECONDS = 180
+IMPROVE_SECONDS = 60
+log = logging.getLogger("court")
 NODES_QUERY = "MATCH (n:Node) RETURN n.id, n.name, n.type, n.properties"
 LINKS_QUERY = (
     "MATCH (a:Node)-[r:EDGE]->(b:Node) RETURN a.id, a.type, r.relationship_name, b.id, b.type"
@@ -302,3 +305,52 @@ def graph() -> GraphView:
             }
     links = [(a, r, b) for a, _, r, b, _ in link_rows if a in nodes and b in nodes]
     return GraphView(nodes, links)
+
+
+async def _weaken(node_id: str, question: str, answer: str, reason: str) -> None:
+    cognee = _cognee()
+    from cognee.memory import FeedbackEntry, QAEntry
+
+    session = f"appeal-{node_id}"
+    asked = await cognee.remember(
+        QAEntry(
+            question=question,
+            answer=answer,
+            used_graph_element_ids={"node_ids": [node_id], "edge_ids": []},
+        ),
+        dataset_name=DATASET,
+        session_id=session,
+        self_improvement=False,
+    )
+    if not asked.entry_id:
+        raise MemoryUnavailable("Cognee did not store the appeal's session entry.")
+    rated = await cognee.remember(
+        FeedbackEntry(qa_id=asked.entry_id, feedback_text=reason, feedback_score=1),
+        dataset_name=DATASET,
+        session_id=session,
+        self_improvement=False,
+    )
+    if rated.status == "errored":
+        raise MemoryUnavailable("Cognee did not store the appeal's feedback.")
+    try:
+        result = await asyncio.wait_for(
+            cognee.improve(DATASET, session_ids=[session], run_in_background=False),
+            IMPROVE_SECONDS,
+        )
+        log.info("improve: %s", [(stage.stage, stage.status) for stage in result.stages])
+    except Exception as error:
+        # improve applies the feedback first. Its next stage writes the session into the
+        # graph with an LLM and stops the run when that fails. weaken() reads the result.
+        log.warning("improve stopped early: %s", type(error).__name__)
+
+
+def _weight(node_id: str) -> float:
+    return float(graph().nodes[node_id]["feedback_weight"] or 0)
+
+
+def weaken(node_id: str, question: str, answer: str, reason: str) -> None:
+    """Give a node the worst rating and let cognee.improve lower its feedback weight."""
+    before = _weight(node_id)
+    _run(_weaken(node_id, question, answer, reason))
+    if _weight(node_id) >= before:
+        raise MemoryUnavailable("cognee.improve did not apply the appeal. Try it again.")

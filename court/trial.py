@@ -246,9 +246,21 @@ class Courtroom:
             for case in waiting:
                 self._filing.pop(case.number, None)
 
-    def recall_case(self, number: int) -> None:
-        """Refresh the open trial's ruling after an appeal, or drop nothing if unrelated."""
+    # --- After the trial ---
+
+    def _check_settled(self, number: int) -> None:
         with self._lock:
-            ruling = self._trial.ruling if self._trial else None
-            if ruling and ruling.number == number:
-                self._trial.ruling = cases.get(number)
+            if number in self._filing:
+                raise Conflict("That verdict is still being entered.")
+
+    def appeal(self, number: int, reason: str) -> Case:
+        self._check_settled(number)
+        case = sdk.appeal(number, reason)
+        with self._lock:
+            if self._trial and self._trial.ruling and self._trial.ruling.number == number:
+                self._trial.ruling = case
+        return case
+
+    def expunge(self, number: int) -> int:
+        self._check_settled(number)
+        return sdk.expunge(number)

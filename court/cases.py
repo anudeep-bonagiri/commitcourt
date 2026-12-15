@@ -14,6 +14,7 @@ from court.errors import CourtError, NotFound
 from court.memory import Link, Node
 
 LAW, PRECEDENT, EVIDENCE, ROOM = "law", "precedent", "evidence", "room_verdicts"
+DEVELOPMENT = "development"  # checkpoints of this repo, for the clerk
 NOTES = {"prosecution": "notes_prosecution", "defense": "notes_defense"}
 
 STATUTE = re.compile(r"^### (Statute \d+\. [^\n]+)\n+(.+?)(?=\n#|\Z)", re.M | re.S)
@@ -77,7 +78,7 @@ def load() -> dict[str, int]:
     Entering a statute again would delete its node, and the link of every case under it.
     """
     present = memory.graph().nodes
-    counts = {"court_rules.md": 0, "case_law.md": 0}
+    counts = {"court_rules.md": 0, "case_law.md": 0, "checkpoints": 0}
     rules = (ROOT / "data" / "court_rules.md").read_text(encoding="utf-8")
     entries = []
     for heading, text in STATUTE.findall(rules):
@@ -103,6 +104,17 @@ def load() -> dict[str, int]:
         if case.node.id not in present:
             _enter_case(case, match.group(0), None)
             counts["case_law.md"] += 1
+    for path in sorted((ROOT / "data").glob("checkpoint_*.md")):
+        text = path.read_text(encoding="utf-8")
+        found = re.search(r"\b[0-9A-Z]{26}\b|\b[0-9a-f]{12}\b", text.partition("\n")[0])
+        if not found:
+            raise CourtError(f"{path.name} has no checkpoint id on its first line.")
+        key = found.group(0)
+        node = Node("Checkpoint", key, name=f"checkpoint {key[-4:]}", text=text,
+                    props={"checkpoint_id": key})  # fmt: skip
+        if node.id not in present:
+            memory.enter(f"checkpoint:{key}", text, node_sets=[DEVELOPMENT], about=node)
+            counts["checkpoints"] += 1
     return counts
 
 
