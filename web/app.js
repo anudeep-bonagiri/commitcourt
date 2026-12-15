@@ -1145,6 +1145,9 @@
         document.head.append(s);
       });
       $("mock").hidden = false;
+      const offerCourt = async () => { $("leave-mock").hidden = !(await Court.courtHere()); };
+      offerCourt();
+      setInterval(offerCourt, 10000);
       $("mock-restart").addEventListener("click", () => { Court.mock.restart(); complain({ unreachable: true }); poll(); });
     }
     document.querySelectorAll(".watch").forEach((n) => { n.href = EXAMPLE; });

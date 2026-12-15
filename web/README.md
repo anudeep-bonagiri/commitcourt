@@ -21,9 +21,14 @@ python3 -m http.server 8000 -d web
 
 | URL | What happens |
 |---|---|
+<<<<<<< HEAD
 | `/` | Uses the live API. If it is unreachable the lights go out and the page says so. It never switches to mock data by itself. It offers a button to an example trial after 10 seconds, or after 25 if a court was connected before. |
 | `/?mock=1` | Invented data from `mock.js`, labelled "Example trial with invented data". The label has a button that mimics a server restart. |
 | `/?mock=1&example=1` | The same, but the first trial starts at once. "Watch an example trial" opens this. |
+=======
+| `/` | Uses the live API. After 6 seconds of silence it says the court is switched off, or after 1.5 seconds on a screen that holds the presenter key. The last state stays on screen. It never switches to mock data by itself. It offers a button to an example trial after 10 seconds, or after 25 if a court was connected before. |
+| `/?mock=1` | Invented data from `mock.js`, labelled "Example trial with invented data". The label has a button to try a restart, and a link to the real court while one answers on this address. |
+>>>>>>> c7a5333 (Offer the real court only where there is one)
 | `/?api=http://localhost:9000` | A backend on another local port. Only localhost and 127.0.0.1 are accepted, and that backend needs CORS. |
 
 Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. During a vote the screen then shows a QR code and the address.
@@ -52,7 +57,8 @@ The intro plays once per browser tab, when no trial is running. Open a new tab t
 - **Verdict:** closing the vote stops every speech. The new case stays off the shelf, the lists, the graph and phones until the gavel lands.
 - **Citations:** each `citation` opens its `quote`. Only a citation of one of this room's own cases is coloured.
 - **Ruling by precedent:** shown when `decided_by` is `precedent`. The cards come from `trial.path`, the time from `trial.seconds`, and the earlier vote from the case listed in `ruling.cites`. If `seconds` is null, no time is shown.
-- **Restart:** noticed when `started_at` changes. The count of cases still on record comes from the new server's answer.
+- **Restart:** when the court answers again after a notice, the page says how many cases are on record, counted from the new `cases`. Shorter gaps are not mentioned.
+- **A vote that fails:** the phone says so at once and sends it again for up to 10 seconds, while the same trial is still taking votes.
 - **Graph:** lights `highlight`, the `node_id` of each citation in the trial, and `trial.path`. Those ids must match the ids in `nodes`.
 - **Waiting times:** measured by the browser from when it first saw the phase.
 - **Text:** API text is inserted as text, never as HTML. The Content-Security-Policy allows only this origin and local ports.

@@ -118,7 +118,7 @@ If the price of the model is unknown, the court will not call it. Set `COURT_PRI
 
 ## Timing
 
-One run with the real model (`openai/gpt-6-luna`) on December 15, 2026 at 2:38 PM:
+One run with the real model on December 15, 2026 at 2:38 PM:
 
 | Step | Seconds |
 |---|---|

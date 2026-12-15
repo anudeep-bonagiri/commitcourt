@@ -1,6 +1,6 @@
 # Measurements
 
-Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on one Mac that was also running other work. The model was `openai/gpt-6-luna`. Each run used a new store, the sample repo and five simulated votes. All 13 checks passed in all three runs. These are the only three runs with the real model, and none was left out.
+Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on one Mac that was also running other work. Every run used the real hosted model. Each run used a new store, the sample repo and five simulated votes. All 13 checks passed in all three runs. These are the only three runs with the real model, and none was left out.
 
 | Seconds | Run 1, 15:17 | Run 2, 15:18 | Run 3, 15:20 |
 |---|---|---|---|

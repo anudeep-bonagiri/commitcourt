@@ -153,6 +153,18 @@
     };
   })();
 
+  // Does a real court answer on this address? The example page asks before it
+  // offers a way there.
+  Court.courtHere = async () => {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      const s = res.ok ? await res.json() : null;
+      return Boolean(s && s.started_at && Array.isArray(s.cases));
+    } catch (err) {
+      return false;
+    }
+  };
+
   Court.isMock = isMock;
   Court.api = {
     state: () => call("GET", "/api/state", null, 10),

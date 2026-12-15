@@ -70,7 +70,7 @@ It doesn't block a merge or comment on a pull request. The code that opens a Git
 
 ## Built with
 
-Python 3.12, Cognee, Entire, Claude Code, uv, git, an OWL ontology, and `openai/gpt-6-luna` as the model in the measured run.
+Python 3.12, Cognee, Entire, Claude Code, uv, git and an OWL ontology.
 
 > **Question for the team:** the three checked docs don't name the web framework or what the court screen is written in. Add them here if we want them listed.
 

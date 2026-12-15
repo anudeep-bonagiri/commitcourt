@@ -4,7 +4,7 @@
 #   scripts/deploy_web.sh          build the folder and print where it is
 #   scripts/deploy_web.sh --prod   also deploy it to production
 #
-# The Vercel project needs COURT_ORIGIN and COURT_PROXY_SECRET. Never give it the OpenAI key.
+# The Vercel project needs COURT_ORIGIN and COURT_PROXY_SECRET. Never give it the model key.
 # COURT_VERCEL_PROJECT names the project (default: commit-court).
 set -eu
 
