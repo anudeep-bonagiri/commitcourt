@@ -66,7 +66,7 @@
 
   // ---------- state ----------
   let state = null;
-  let down = null; // { since, message } while the API is unreachable
+  let down = null; // { since, seconds, message } once the court has been silent for long enough to say so
   let fresh = true; // first answer: show what already happened without replaying it
   let gen = 0; // bumped on a new trial, so old animations stop
   let show = blank();
@@ -103,7 +103,7 @@
   }
   setInterval(() => {
     document.querySelectorAll("[data-clock]").forEach((n) => { n.textContent = `${elapsed(n.dataset.clock)} s`; });
-    if (down) { paintNotice(); paintMini(); }
+    checkLine();
   }, 1000);
 
   // ---------- text ----------
@@ -759,28 +759,38 @@
     fresh = false;
   }
 
+  // The last state stays on screen; only a long silence is worth a notice.
+  function checkLine() {
+    const was = down;
+    down = Court.line.silence();
+    if (!down && !was) return;
+    paintNotice();
+    paintMini();
+  }
+
   let polling = false;
+  let asked = 0;
   async function poll() {
     if (polling) return;
     polling = true;
-    const asked = Date.now();
+    asked = Date.now();
+    Court.line.asking();
+    let next = null;
     try {
-      const next = await api.state();
-      down = null;
-      $("stage").querySelector("main").inert = false;
-      paintNotice();
-      apply(next);
+      next = await api.state();
+      Court.line.heard();
     } catch (err) {
-      if (!down) down = { since: asked };
-      down.message = err.message;
-      $("stage").querySelector("main").inert = err.unreachable;
-      if (err.unreachable) stage.dataset.power = "off"; // the server is down, so the lights are too
-      paintNotice();
-    } finally {
-      polling = false;
+      Court.line.failed(err);
     }
+    polling = false;
+    if (next) apply(next);
+    checkLine();
   }
-  setInterval(poll, POLL_MS);
+  // While nobody answers, ask more often, so the court is back on screen at once.
+  setInterval(() => {
+    if (Date.now() - asked >= (Court.line.waiting() ? 500 : POLL_MS)) poll();
+    checkLine();
+  }, 250);
 
   // ---------- the dialog ----------
   const sheet = $("sheet");

@@ -7,7 +7,8 @@
   const $ = (id) => document.getElementById(id);
   let trial = null;
   let sending = false;
-  let problem = "";
+  let refused = null; // { trial, text, until }: a vote the court did not take
+  let retrying = false;
   let mine = null; // { trial, guilty }, only what the server accepted
 
   function read(key) { try { return localStorage.getItem(key); } catch (err) { return null; } }
@@ -56,7 +57,11 @@
       set("meta", `${c.sha.slice(0, 7)} by ${c.author}`);
     }
     let text = "";
-    if (problem) text = problem;
+    const off = Court.line.silence();
+    const lost = refused && !ruled && (trial && trial.id === refused.trial || Date.now() < refused.until) ? refused.text : "";
+    if (retrying) text = "Your vote was not counted yet. Trying again.";
+    else if (lost) text = lost;
+    else if (off) text = `${off.message} Trying again. ${off.seconds} s`;
     else if (!trial) text = "Keep this open. The next commit shows up here.";
     else if (sending) text = "Sending your vote.";
     else if (open) text = choice === null ? "You've approved worse. How do you vote?" : `You voted ${choice ? "guilty" : "not guilty"}. You can change it until the vote closes.`;
@@ -65,40 +70,65 @@
     else if (trial.phase === "ruling" || trial.phase === "closed") text = "Voting's closed. Look up, the judge has the gavel.";
     else text = "Listen to both sides first. The buttons come after.";
     set("status", text);
-    $("status").className = problem ? "bad" : "";
+    $("status").className = retrying || lost || off ? "bad" : "";
   }
 
-  async function poll() {
-    if (sending) return;
-    try {
-      const s = await api.state();
-      if (sending) return;
+  let asking = null;
+  let asked = 0;
+  // One question at a time; everyone who asks meanwhile shares the answer.
+  function ask() {
+    if (asking) return asking;
+    asked = Date.now();
+    Court.line.asking();
+    asking = api.state().then((s) => {
+      Court.line.heard();
       trial = s.trial;
-      problem = "";
       if (!trial) { set("label", "Commit Court"); set("subject", "Nobody's on trial"); set("meta", ""); }
-    } catch (err) {
-      problem = `${err.message} Trying again.`;
-    }
-    paint();
+      return true;
+    }, (err) => { Court.line.failed(err); return false; }).finally(() => { asking = null; paint(); });
+    return asking;
   }
 
+  // A vote the court did not take is said at once and sent again for up to ten
+  // seconds. The court counts one vote per phone, so a repeat is safe.
+  const RETRY_MS = 10000;
   async function cast(guilty) {
     if (!trial || sending) return;
     if (navigator.vibrate) navigator.vibrate(15);
     const id = trial.id;
+    const until = Date.now() + RETRY_MS;
     sending = true;
-    problem = "";
+    refused = null;
     paint();
     let failed = "";
-    try {
-      await api.vote(voter, guilty);
-      mine = { trial: id, guilty };
-      write("court.choice", JSON.stringify(mine));
-    } catch (err) {
-      failed = `Your vote didn't go through. ${err.message}`;
+    for (;;) {
+      try {
+        await api.vote(voter, guilty);
+        mine = { trial: id, guilty };
+        write("court.choice", JSON.stringify(mine));
+        failed = "";
+        break;
+      } catch (err) {
+        failed = `Your vote was not counted. ${err.message}`;
+        // The court understood and said no: asking again would not change that.
+        if (err.status && err.status < 500 && err.status !== 429) break;
+      }
+      retrying = true;
+      paint();
+      let same = false;
+      while (!same && Date.now() < until) {
+        await new Promise((done) => setTimeout(done, 1000));
+        // Never carry a vote over into another trial.
+        if (!(await ask())) continue;
+        if (!trial || trial.id !== id || trial.phase !== "voting") break;
+        same = true;
+      }
+      if (!same && Date.now() < until) failed = "Your vote was not counted. That vote is over.";
+      if (!same || Date.now() >= until) break;
     }
     sending = false;
-    problem = failed;
+    retrying = false;
+    refused = failed ? { trial: id, text: failed, until: Date.now() + 8000 } : null;
     paint();
   }
 
@@ -117,8 +147,11 @@
       $("mock").hidden = false;
       Court.mock.openVote();
     }
-    await poll();
-    setInterval(poll, 2000);
+    await ask();
+    setInterval(() => {
+      if (!asking && Date.now() - asked >= (Court.line.waiting() ? 1000 : 2000)) ask();
+      else paint();
+    }, 500);
   }
   start();
 })();

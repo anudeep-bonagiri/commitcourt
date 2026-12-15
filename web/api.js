@@ -88,7 +88,7 @@
         data = await res.json();
       } catch (err) {
         if (ctl.signal.aborted) throw err;
-        if (PLAIN[res.status]) throw new ApiError(PLAIN[res.status]);
+        if (PLAIN[res.status]) throw Object.assign(new ApiError(PLAIN[res.status]), { status: res.status });
         throw new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true);
       }
       if (PRESENTER.has(path) && (res.status === 401 || res.status === 403)) {
@@ -97,7 +97,7 @@
         err.badKey = true;
         throw err;
       }
-      if (!res.ok) throw new ApiError(detailOf(data, res.status));
+      if (!res.ok) throw Object.assign(new ApiError(detailOf(data, res.status)), { status: res.status });
       return data;
     } catch (err) {
       if (err instanceof ApiError) throw err;
@@ -108,13 +108,44 @@
     }
   }
 
+  // A short gap is not news. Both pages keep the last state on screen and ask this
+  // line how long the court has been silent before they say anything.
+  const PATIENCE_MS = 6000;
+  Court.line = (() => {
+    let since = 0; // when the silence began: the last answer, or the first unanswered question
+    let heard = 0;
+    let error = null;
+    let told = false;
+    // A phone that was asleep has not been listening, so its silence starts over.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && since && !told) since = Date.now();
+    });
+    return {
+      asking() {
+        const now = Date.now();
+        if (!since) since = now - heard < 3000 ? heard : now;
+      },
+      heard() { heard = Date.now(); since = 0; error = null; told = false; },
+      failed(err) { error = err; },
+      waiting: () => Boolean(error),
+      // null while there is nothing to say, else how long it has been silent.
+      silence() {
+        if (!since) return null;
+        const ms = Date.now() - since;
+        if (ms < PATIENCE_MS && !told) return null;
+        if (!document.hidden) told = true;
+        return { since, seconds: Math.floor(ms / 1000), message: error ? error.message : "The court server is not reachable." };
+      },
+    };
+  })();
+
   Court.isMock = isMock;
   Court.api = {
     state: () => call("GET", "/api/state", null, 10),
     docket: () => call("GET", "/api/docket", null, 30),
     graph: () => call("GET", "/api/graph", null, 30),
     arraign: (sha) => call("POST", "/api/arraign", { sha }, 60),
-    vote: (voter, guilty) => call("POST", "/api/vote", { voter, guilty }, 15),
+    vote: (voter, guilty) => call("POST", "/api/vote", { voter, guilty }, 4),
     close: () => call("POST", "/api/close", {}, 120),
     appeal: (number, reason) => call("POST", "/api/appeal", { number, reason }, 180),
     expunge: (number) => call("POST", "/api/expunge", { number }, 180),
