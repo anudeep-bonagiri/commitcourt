@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y0FAXKB4S8782J1BKQ0D1J",
+  "session_id": "93fa8cb7-0f55-467f-aaca-b5f0eb6fea7d",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:26:51.702149Z",
+  "branch": "anudeep/courtroom-ui",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "web/api.js",
+    "web/app.js"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "12466bc76eca",
+  "checkpoint_transcript_start": 839,
+  "transcript_lines_at_start": 839,
+  "compact_transcript_start": 95,
+  "session_token_usage": {
+    "input_tokens": 130,
+    "cache_creation_tokens": 741009,
+    "cache_read_tokens": 9291378,
+    "output_tokens": 215946,
+    "api_call_count": 56
+  },
+  "redaction": {
+    "replacements": 61,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 21,
+      "key_context": 0,
+      "pii": 40,
+      "provider_token": 0,
+      "shell_stdin": 0
+    },
+    "pii": {
+      "EMAIL": 2,
+      "IP": 38,
+      "PHONE": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
