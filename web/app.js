@@ -239,7 +239,7 @@
     const chips = el("div", "chips");
     const cites = distinct(speech.citations);
     cites.forEach((c) => chips.append(chip(c)));
-    if (!cites.length) chips.append(el("span", "none", "Cites nothing"));
+    if (!cites.length) chips.append(el("span", "none", "No rule or case cited"));
     box.replaceChildren(panelHead(who, key), words, chips);
     fit(box);
     return { words, chips, cites };
@@ -323,7 +323,7 @@
     box.classList.toggle("is-guilty", guilty);
     const facts = el("div", "facts");
     if (byPrecedent) {
-      facts.append(el("p", "", "This room already decided this one. No new vote."));
+      facts.append(el("p", "", "Ruled on this room's earlier case. No new vote."));
       if (typeof t.seconds === "number") {
         const p = el("p", "secs");
         p.append(el("b", "", t.seconds.toFixed(1)), " seconds from arraignment to ruling");
@@ -334,7 +334,7 @@
     }
     if (r.status === "entering") facts.append(el("p", "dim", "Saving it to the court's memory."));
     if (r.status === "entered") facts.append(el("p", "dim", `On the record as case ${r.number}.`));
-    if (r.status === "failed") facts.append(el("p", "bad", "This ruling wasn't saved, so later trials can't cite it."));
+    if (r.status === "failed") facts.append(el("p", "bad", "This ruling wasn't saved. Restart the server and it will try again."));
     if (t.phase === "closed" && !Court.isMock) facts.append(watchLink());
     box.replaceChildren(el("div", "stamp", r.verdict), el("h2", "", caseName(r)), facts);
   }

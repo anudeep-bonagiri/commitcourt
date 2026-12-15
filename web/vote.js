@@ -61,7 +61,7 @@
     else if (sending) text = "Sending your vote.";
     else if (open) text = choice === null ? "You've approved worse. How do you vote?" : `You voted ${choice ? "guilty" : "not guilty"}. You can change it until the vote closes.`;
     else if (trial.phase === "failed") text = "This trial stopped early. The next one shows up here.";
-    else if (ruled) text = `${ruled.verdict}. ${trial.decided_by === "precedent" ? "This room already decided it." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
+    else if (ruled) text = `${ruled.verdict}. ${trial.decided_by === "precedent" ? "The judge went by a case this room already decided." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
     else if (trial.phase === "ruling" || trial.phase === "closed") text = "Voting's closed. Look up, the judge has the gavel.";
     else text = "Listen to both sides first. The buttons come after.";
     set("status", text);
