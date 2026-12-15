@@ -1,6 +1,8 @@
 # Measurements
 
-Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on one Mac that was also running other work. Every run used the real hosted model. Each run used a new store, the sample repo and five simulated votes. All 13 checks passed in all three runs. These are the only three runs with the real model, and none was left out.
+## Three rehearsals on one Mac
+
+Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on one Mac that was also running other work. Every run used the real hosted model. Each run used a new store, the sample repo and five simulated votes. All 13 checks passed in all three runs. None of the three was left out.
 
 | Seconds | Run 1, 15:17 | Run 2, 15:18 | Run 3, 15:20 |
 |---|---|---|---|
@@ -17,3 +19,22 @@ Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on
 - With recall off, the same second commit got no ruling in any run. The court said its memory returned no evidence.
 
 To measure again: `make rehearse`. It calls the real model.
+
+## One run through the public site
+
+One full demo at https://commit-court.vercel.app on December 15, 2026 at 3:43 PM, with the real hosted model. The page was on Vercel. The court and its memory ran on a Mac mini, so every request went through the internet.
+
+| Step | Seconds |
+|---|---|
+| From arraignment to the open vote | 10.9 |
+| From closing the vote to the ruling | 6.1 |
+| Restart, from `kill -9` until the server is back with the case on record | 5.1 |
+| Second commit, from arraignment to the ruling by precedent | 7.6 |
+
+- Five votes were counted: 4 guilty, 1 not guilty.
+- The second commit was found guilty without a vote, citing People v. checkpoint JF9R, the case the room had just decided.
+- This is one run, so it says nothing about the usual time. It ran on another machine than the three above, so the numbers are not a before and after.
+
+## An earlier run
+
+One run on a Mac at 2:38 PM, before the three rehearsals: 20.5 seconds from arraignment to the open vote, 3.9 to restart, and 6.5 for the ruling by precedent.
