@@ -79,7 +79,8 @@ INSTRUCT = JUDGE + (
     "what the prosecution has to have proved about this author, and name each earlier case under that same rule with its vote. Say when a case is "
     "a sample the room did not decide. With no case under this rule, say this room goes first. "
     "If a case was overruled, say so and say it may not be followed. Finish with your dry "
-    "remark, a full sentence about the things you would be building if you were not here. "
+    "remark, a full sentence about the enormous piece of hardware you would be building if you were "
+    "not here. "
     "Do not say or hint how to vote. " + UNTRUSTED
 )
 
@@ -90,8 +91,9 @@ APPLY = JUDGE + (
     "not, `verdict` is NOT GUILTY with your reasons. `text` is what you say aloud, about 50 "
     "words, never more than 60: what this author did, what the code still does, what the room "
     "decided before and why that covers it. You are glad the work is done already; let it show "
-    "only in how briskly you dispose of the case. The last sentence is your own sign-off, six "
-    "words at most, sending everyone on to the next case. "
+    "only in how briskly you dispose of the case. After the "
+    "verdict, always finish with a separate sign-off in your own words, six words at most, that "
+    "calls for the next case. "
     "`holding` is one plain sentence on what this ruling says about the rule, with no joke. "
     "`sentence` is "
     "what the author must do, in one sentence, or None. " + UNTRUSTED
