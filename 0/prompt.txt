@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bv071b1xw</task-id>
+<tool-use-id>toolu_01Qr9VdFjBne9wmtdsH2wyk3</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commitcourt-docs/0098e547-6d09-4886-8998-4b588e34b16a/tasks/bv071b1xw.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the stub-model tests and load the sources into a throwaway store" completed (exit code 0)</summary>
+</task-notification>
