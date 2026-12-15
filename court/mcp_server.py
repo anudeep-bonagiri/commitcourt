@@ -111,16 +111,20 @@ class CaseRecord(BaseModel):
     notice: str = NOT_A_VERDICT
 
 
+class Unanswered(ValueError):
+    """Why a call got no answer, in words the caller may read."""
+
+
 # --- Reading the record --------------------------------------------------------------
 
 
 def _checked(text: str, what: str) -> str:
     """The caller's text is data. It is only measured, and then used as a search query."""
     if not isinstance(text, str) or not text.strip():
-        raise ValueError(f"`{what}` must be a text that is not empty.")
+        raise Unanswered(f"`{what}` must be a text that is not empty.")
     size = len(text.encode("utf-8", errors="replace"))
     if size > INPUT_LIMIT_BYTES:
-        raise ValueError(f"`{what}` is {size} bytes. The limit is {INPUT_LIMIT_BYTES} bytes.")
+        raise Unanswered(f"`{what}` is {size} bytes. The limit is {INPUT_LIMIT_BYTES} bytes.")
     return text.strip()
 
 
@@ -250,10 +254,10 @@ def _read_case(name: str) -> CaseRecord:
     on_record = cases.from_graph(view)
     number = wanted.removeprefix("case").strip(" .#")
     found = [case for case in on_record if case.name.casefold() == wanted]
-    if number.isdecimal():
+    if number.isdecimal() and len(number) < 10:
         found = [case for case in on_record if case.number == int(number)]
     if not found:
-        raise ValueError(
+        raise Unanswered(
             "There is no case by that name on the record. list_cases shows the names."
         )
     case = found[-1]  # the newest: one commit can be tried more than once
@@ -297,7 +301,7 @@ STORE_IN_USE = (
 
 def _plain(error: Exception) -> str:
     """An error a caller may read: no path of this machine in it."""
-    if isinstance(error, ValueError):
+    if isinstance(error, Unanswered):
         return str(error)
     if not isinstance(error, CourtError):
         return f"Internal error: {type(error).__name__}"
@@ -342,13 +346,14 @@ def _ask_child(tool: str, arguments: dict[str, str]) -> BaseModel:
             check=False,
         )
     except subprocess.TimeoutExpired:
-        raise ValueError(f"The court's memory did not answer in {CALL_SECONDS} seconds.") from None
+        raise Unanswered(f"The court's memory did not answer in {CALL_SECONDS} seconds.") from None
     try:
         out = json.loads(done.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError):
-        raise ValueError("The court's memory could not be read: the reader stopped.") from None
+        print(done.stderr[-2000:], file=sys.stderr)  # for whoever runs the server
+        raise Unanswered("The court's memory could not be read: the reader stopped.") from None
     if "error" in out:
-        raise ValueError(out["error"])
+        raise Unanswered(out["error"])
     return READERS[tool][1].model_validate(out["answer"])
 
 
