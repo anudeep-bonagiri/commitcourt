@@ -62,7 +62,7 @@ The speeches type themselves out. Press Space, or click the panel, to finish the
 **Somebody kills the server too early.**
 The votes are only in the server's memory until the verdict is written.
 - Killed before the verdict appears: the vote is lost. Say "We stopped the court before it wrote that down, so we have to vote again." Arraign the same commit and hold the vote again.
-- Killed while the screen says "Being entered": the court should finish writing when it starts again. Open **Past cases** and wait for "On the record". If the case is not there, hold the vote again.
+- Killed while the screen says "Being entered": the court should finish writing when it starts again. Open **Past cases** and wait until the case no longer says "Being entered". If the case is not there, hold the vote again.
 
 **The network dies.**
 The model needs the network. The saved cases, citations and graph are on the laptop and do not.
