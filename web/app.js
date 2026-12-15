@@ -112,10 +112,14 @@
   function fit(box) {
     const t = box.querySelector(".words");
     if (!t || !box.offsetHeight) return;
-    for (let s = 24; s >= 18; s--) {
+    t.style.maxHeight = "";
+    for (let s = 24; s >= 17; s--) {
       t.style.fontSize = `${s}px`;
-      if (t.scrollHeight <= t.clientHeight + 1) break;
+      if (t.scrollHeight <= t.clientHeight + 1) return;
     }
+    // Still too long: end on a whole line, never on half letters.
+    const line = parseFloat(getComputedStyle(t).lineHeight);
+    t.style.maxHeight = `${Math.floor(t.clientHeight / line) * line}px`;
   }
 
   // Types into a box already sized for the whole text, so nothing jumps.
@@ -366,8 +370,8 @@
     }
     const words = el("div", "words", rulingWords(t));
     box.replaceChildren(head, words, chips);
-    fit(box);
     layout();
+    fit(box);
     return words;
   }
 

@@ -51,7 +51,7 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 #notice.bad { color: var(--guilty); }
 
 /* ---- panels ---- */
-.panel { position: absolute; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); padding: 20px 26px; display: none; }
+.panel { position: absolute; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); padding: 18px 24px; display: none; }
 .panel h2 { font-size: 25px; line-height: 1.15; }
 .speech h2 { white-space: nowrap; }
 .panel.wait, .facts.wait, .step.wait, .arrow.wait, .chip.wait, .none.wait { visibility: hidden; }
@@ -71,7 +71,7 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .tab:hover { background: none; color: var(--ink); }
 .tab[aria-current] { color: var(--ink); font-weight: 800; }
 .tab[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 2px; background: #d99a1e; transform-origin: 0 50%; }
-.speech .words { flex: 1; min-height: 0; overflow: auto; line-height: 1.38; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: none; }
+.speech .words { flex: 1; min-height: 0; overflow: auto; line-height: 1.32; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: none; }
 .speech .waiting { font-size: 22px; }
 .unsaid { opacity: 0; }
 .speech::after { content: ""; display: none; position: absolute; width: 54px; height: 30px; background: var(--paper); clip-path: path("M0 0C15 2 22 12 24 27Q26 31 28 27C31 13 39 2 54 0Z"); bottom: -28px; }
@@ -83,15 +83,15 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 #brief.open { height: auto; max-height: 374px; }
 [data-side="right"] .speech.open { left: 860px; }
 #brief .words { font-size: 22px; }
-.chips { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.chip { background: none; padding: 2px 0; font-size: 18px; font-weight: 500; line-height: 1.3; text-align: left; color: var(--ink); text-decoration: none; border-radius: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; padding: 1px 0 3px; font-size: 16px; font-weight: 500; line-height: 1.3; text-align: left; color: var(--ink); text-decoration: none; border-radius: 4px; }
 .chip:hover { background: none; }
 .chip b { font-weight: 700; color: var(--dim); margin-right: 4px; }
 .chip span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .chip:hover span { text-decoration-thickness: 3px; }
 .chip.ours, .chip.ours b { color: var(--case); font-weight: 800; }
 .chip.issue { text-decoration: underline; }
-.none { font-size: 18px; color: var(--dim); }
+.none { font-size: 16px; color: var(--dim); }
 .flier { position: absolute; left: 0; top: 0; z-index: 6; width: 186px; padding: 12px 14px; border-radius: 12px; font-size: 15px; font-weight: 700; line-height: 1.25; background: var(--paper); box-shadow: var(--soft); pointer-events: none; }
 .flier.ours { background: var(--case); color: #fff; }
 
@@ -107,18 +107,19 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 [data-view="precedent"] #verdict .stamp { font-size: 44px; border-width: 5px; border-radius: 14px; padding: 5px 16px; }
 [data-view="precedent"] #verdict h2 { font-size: 28px; margin: 6px 0 2px; }
 [data-view="precedent"] #verdict .facts { font-size: 18px; line-height: 1.4; }
-[data-view="precedent"] #holding { top: 206px; height: 258px; padding: 18px 26px; gap: 6px; }
-#path { display: none; position: absolute; left: 24px; right: 24px; top: 84px; align-items: flex-start; }
+/* The ruling gets the whole right side: its words are the point. The path sits over the rest. */
+[data-view="precedent"] .speech::after { top: 42%; }
+#path { display: none; position: absolute; left: 24px; width: 820px; top: 82px; align-items: stretch; }
 [data-view="precedent"] #path { display: flex; }
-.step { flex: 1 1 0; min-width: 0; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); padding: 10px 22px 12px; min-height: 90px; }
-.step.case { background: #a83c20; color: #fff; }
+.step { flex: 1 1 0; min-width: 0; overflow: hidden; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); padding: 8px 16px 10px; min-height: 90px; }
+.step.case { flex-grow: 1.4; background: #a83c20; color: #fff; }
 .step > * { display: block; }
 .step small { font-size: 16px; font-weight: 600; color: var(--dim); }
 .step.case small { color: #ffe3d8; }
-.step strong { font-size: 22px; line-height: 1.15; overflow-wrap: anywhere; }
-.step.statute strong { font-size: 20px; }
-.step em { font-style: normal; font-size: 17px; font-weight: 600; margin-top: 2px; }
-.arrow { flex: 0 0 64px; height: 90px; display: flex; align-items: center; padding: 0 6px; }
+.step strong { font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.step.case strong { font-size: 22px; }
+.step em { font-style: normal; font-size: 16px; font-weight: 600; margin-top: 2px; }
+.arrow { flex: 0 0 40px; height: 90px; display: flex; align-items: center; padding: 0 6px; }
 .arrow i { flex: 1; height: 6px; border-radius: 3px; margin-right: -6px; background: var(--gold); transform-origin: 0 50%; }
 .arrow b { width: 16px; height: 16px; border: solid var(--gold); border-width: 6px 6px 0 0; border-radius: 3px; transform: rotate(45deg); }
 #relief { position: absolute; z-index: 3; left: 592px; width: 256px; text-align: center; top: 398px; background: #f6cd68; border-radius: 99px; box-shadow: var(--soft); padding: 12px 0; font-size: 18px; font-weight: 800; white-space: nowrap; }
