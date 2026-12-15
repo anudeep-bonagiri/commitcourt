@@ -86,7 +86,7 @@
   }
   setInterval(() => {
     document.querySelectorAll("[data-clock]").forEach((n) => { n.textContent = `${elapsed(n.dataset.clock)} s`; });
-    if (down) paintNotice();
+    if (down) { paintNotice(); paintMini(); }
   }, 1000);
 
   // ---------- text ----------
@@ -369,6 +369,9 @@
     show.ruling = byPrecedent ? "precedent" : "ruling";
     show.picked = null;
     layout();
+    // Phones poll on their own clock, so they give the big screen a head start.
+    if (!instant && window.innerWidth <= 700) await new Promise((r) => setTimeout(r, 3000));
+    if (g !== gen) return;
     if (!instant) {
       $("verdict").classList.add("wait");
       $("holding").classList.add("wait");
@@ -389,6 +392,7 @@
     $("verdict").classList.remove("wait");
     paintVerdict(latest());
     show.gavel = true;
+    paintMini();
     paintShelf();
     if (!instant) {
       $("verdict").querySelector(".stamp").classList.add("slammed");
@@ -457,6 +461,7 @@
       }
     }
     arrange(view, t);
+    paintMini();
     cast.clerk.classList.toggle("speaking", Boolean(t) && t.phase === "evidence");
     cast.judge.classList.toggle("searching", Boolean(t) && /precedent_check|instructions/.test(t.phase) && !show.queued.instructions);
     shelf.classList.toggle("searched", Boolean(t) && /precedent_check|arguments|instructions/.test(t.phase));
@@ -485,6 +490,48 @@
     stage.dataset.tail = { prosecution: right ? "" : "prosecution", defense: right ? "defense" : "", instructions: "judge", brief: "judge", ruling: "judge" }[open] || "";
     for (const k in BOXES) $(BOXES[k]).classList.toggle("open", k === open);
     if (open && before !== `${open} ${stage.dataset.side}`) fit($(BOXES[open]));
+  }
+
+  // ---------- the small screen ----------
+  const MINI = {
+    evidence: "The clerk is reading the evidence.",
+    precedent_check: "The judge is checking earlier cases.",
+    arguments: "Both sides are preparing their arguments.",
+    instructions: "The judge is about to speak. The vote opens next.",
+    voting: "The vote is open.",
+    failed: "This trial stopped.",
+  };
+  function paintMini() {
+    const t = state && state.trial;
+    const box = $("mini-case");
+    const voting = Boolean(t) && t.phase === "voting";
+    const ruled = Boolean(t && t.ruling && show.gavel);
+    const byVote = ruled && (t.decided_by || t.ruling.decided_by) !== "precedent";
+    let lines;
+    if (!state) lines = [["strong", "", down ? "The court is offline" : "Opening the court"]];
+    else if (!t) {
+      const last = roomCases().filter((c) => c.status !== "failed").pop();
+      lines = [["strong", "", "No commit is on trial right now"]];
+      if (last) lines.push(["p", "", `Last decided: ${caseName(last)}, ${last.verdict}.`]);
+    } else {
+      lines = [["small", "", ruled ? "Decided" : "On trial now"], ["strong", "", (t.ruling && t.ruling.name) || Court.trialName(t.commit)], ["p", "", t.commit.subject]];
+      if (ruled) lines.push(["b", t.ruling.verdict === "GUILTY" ? "result g" : "result n", t.ruling.verdict], ["p", "", byVote ? "The room decided." : "The judge followed this room's earlier case."]);
+      else lines.push(["p", "", t.phase === "failed" && t.error ? Court.sentence(t.error) : MINI[t.phase] || "The judge is reaching for the gavel."]);
+    }
+    const key = JSON.stringify(lines);
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.replaceChildren(...lines.map(([tag, cls, text]) => el(tag, cls, text)));
+    }
+    $("mini-count").hidden = !(voting || byVote);
+    const n = byVote ? t.ruling : (t && t.tally) || { guilty: 0, not_guilty: 0 };
+    $("mini-g").textContent = n.guilty;
+    $("mini-n").textContent = n.not_guilty;
+    $("mini-vote").textContent = voting ? "Vote now" : "Go to the voting page";
+    $("mini-down").hidden = !down;
+    if (down) $("mini-down").textContent = `${down.message} Trying again.`;
+    const idle = Boolean(state) && !down && (!t || t.phase === "closed" || t.phase === "failed");
+    $("mini-watch").hidden = Court.isMock || !(idle || (down && !$("notice").querySelector(".watch").hidden));
   }
 
   function docketButton(text) {
@@ -997,7 +1044,7 @@
 
   const vote = new URL("vote.html", window.location.href);
   if (Court.isMock) vote.search = "?mock=1";
-  $("phone-link").href = $("vote-here").href = vote.href;
+  $("mini-vote").href = $("vote-here").href = vote.href;
   function paintVoteAddress() {
     if (["localhost", "127.0.0.1", "[::1]"].includes(vote.hostname)) {
       $("vote-url").textContent = "Phones cannot open localhost. Use this computer's network address.";

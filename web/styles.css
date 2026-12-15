@@ -158,9 +158,26 @@ body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-h
 #mock b { margin-right: .3rem; }
 #mock a { color: #fff; margin-left: .5rem; }
 #mock button { font-size: .85rem; color: var(--ink); padding: .15rem .5rem; margin-left: .5rem; }
-#phone-link { display: none; }
+#mini { display: none; }
+/* A phone gets a plain page in place of the courtroom. */
 @media (max-width: 700px) {
-  #phone-link { display: block; position: fixed; z-index: 30; inset: auto 12px 60px; background: var(--gold); color: var(--ink); font-size: 22px; font-weight: 800; text-align: center; padding: 18px; border-radius: 10px; }
+  html, body { height: auto; overflow: auto; background: var(--paper); }
+  #stage { display: none; }
+  #mini { display: grid; gap: 18px; padding: 22px 18px 90px; font-size: 18px; line-height: 1.4; }
+  #mini h1 { font-size: 34px; line-height: 1.1; margin: 0; }
+  #mini small { font-size: 15px; color: var(--dim); }
+  #mini-case { border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); padding: 14px 0; overflow-wrap: anywhere; }
+  #mini-case > * { display: block; }
+  #mini-case strong { font-size: 26px; line-height: 1.2; }
+  #mini-case .result { font-size: 40px; line-height: 1.2; font-weight: 900; }
+  #mini-count { display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; overflow: hidden; }
+  #mini .count { grid-column: auto; font-size: 20px; padding: 10px 0 14px; }
+  #mini .count b { font-size: 72px; }
+  #mini-vote { display: block; background: var(--dark); color: #fff; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; padding: 20px; border-radius: 10px; }
+  #mini .watch { display: block; margin: 0; background: none; color: var(--ink); text-align: center; }
+  #mini .watch[hidden] { display: none; }
+  #mock { right: 0; font-size: 15px; padding: 8px 12px; }
+  #mock button { display: none; }
 }
 
 /* ---- dialog ---- */

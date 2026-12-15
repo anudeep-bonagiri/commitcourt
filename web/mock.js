@@ -100,6 +100,8 @@
         t.phase = "voting";
         // Invented voters, so the room can be seen moving.
         for (let i = 0; i < 12; i++) later(9000 + i * 900, () => { if (t.phase === "voting") { votes.set(`mock-${i}`, i % 4 !== 1); tally(); } });
+        // The example has no presenter, so its vote closes by itself.
+        if (new URLSearchParams(window.location.search).get("example") === "1") later(26000, () => { if (t.phase === "voting") ROUTES["POST /api/close"](); });
       });
     });
     return t;
