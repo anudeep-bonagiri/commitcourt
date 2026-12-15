@@ -1092,8 +1092,8 @@
   // ---------- intro ----------
   const CAPTIONS = [
     ["Justice Jensen would rather be building something.", 2600],
-    ["Everybody wants a piece of Justice Jensen, and most of them want it approved by morning. At 3 AM last night that meant forty agent commits, approved without reading one. Somebody checked.", 5200],
-    ["So tonight you're helping. The court writes down whatever you decide, and the first commit is already in the dock.", 3800],
+    ["Everyone wants a piece of the Justice, usually approved by morning. Last night at 3 AM that was forty agent commits, none of them read. Somebody noticed.", 5200],
+    ["So tonight you're helping. The court keeps the record, and there's already a commit waiting.", 3800],
   ];
   async function intro() {
     if (sessionStorage.getItem("court.intro")) return;
