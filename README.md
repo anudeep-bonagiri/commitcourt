@@ -27,7 +27,7 @@ Everything is in one Cognee dataset, `court`, stored on disk. There are two samp
 |---|---|---|
 | remember | Rules, evidence and every verdict are entered | The room's decision is gone after a restart, so people vote on the same thing again |
 | recall | Lawyers and judge get the rules, evidence and past cases they may cite | No trial. The court stops with "memory returned no evidence" |
-| improve | An appeal rates a case badly and Cognee lowers its weight | The appeal fails and the case stays in force |
+| improve | An appeal, which is one request with a reason and not a new vote, rates a case badly and Cognee lowers its weight | The appeal fails and the case stays in force |
 | forget | A case is expunged, with its appeal and both lawyers' notes on it | A case nobody wants keeps deciding later commits |
 
 Some details, for people who know Cognee:
@@ -41,11 +41,22 @@ To see it fail without memory, start the server with `COURT_RECALL=off` and arra
 
 The code for all of this is in `court/memory.py`, `court/cases.py` and `court/sdk.py`.
 
-## How Entire is used
+## Built with Entire
+
+We built the court with Claude Code, in sessions tracked by Entire. One decision shows how. Its checkpoint is `01M9XX81DC00DHPSRD626BM9GR`, and this opens it:
+
+```
+entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
+```
+
+The plan was to let a language model read each verdict and work out which rule it belonged to. The model account had no balance, so the agent tried a small script that stored a rule, a case and the link between them in Cognee without a model. It worked, and it gave us exact links instead of guesses. So the court now writes that link itself (commit `706de66`), because the judge convicts on it.
+
+Entire is also part of the product:
 
 - **As evidence.** For each commit on trial, the court runs `entire checkpoint explain` and stores the author's prompt next to the diff. The lawyers can compare what was asked with what was changed.
-- **To explain ourselves.** A decision from our own build is saved in `data/checkpoint_01M9XX81DC00DHPSRD626BM9GR.md` and loaded into Cognee. "Ask the clerk" answers questions about how the court was built and names the checkpoint.
-- **To build this.** We built with Claude Code and Entire. Commits made in a tracked session carry an `Entire-Checkpoint` line. Some do not have one, including the first import of the plan and sample data (`f4f99ba`).
+- **To explain itself.** The decision above is saved in `data/` and loaded into Cognee. "Ask the clerk" answers from it and names the checkpoint.
+
+Some commits have no checkpoint, including the first import of the plan and sample data (`f4f99ba`).
 
 ## Run it
 
@@ -118,7 +129,7 @@ That is one run, not an average. More runs are in [docs/measurements.md](docs/me
 - It does not block a merge or comment on a pull request. A person picks the commit to try.
 - It does not open a GitHub issue after a guilty verdict. The code and its tests are in `court/actions.py`, but trials do not call it yet.
 - It has no MCP server.
-- It holds one trial at a time. A restart during a trial ends that trial and its votes. Verdicts are kept, even when the server stops while one is being written.
+- It holds one trial at a time. A restart during a trial ends that trial and its votes. Once the screen says a ruling is entered, it is kept.
 - It reads the first 5,000 characters of a commit's change and the first 1,500 of its prompt. A large commit is judged on part of itself.
 - An appeal stops the judge from following a case because of the link it adds to the graph. The lower weight from `improve` is stored, but our recall does not sort by it yet.
 - The judge can be wrong. That is why a case can be appealed or expunged.
