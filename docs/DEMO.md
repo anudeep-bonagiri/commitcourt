@@ -1,85 +1,82 @@
 # Demo: three minutes, two people, one laptop
 
-**Driver** has the laptop. **Talker** faces the judges.
+**Driver** has the laptop and a terminal. **Talker** faces the judges.
 
 Justice Jensen is a labelled parody. Never use a surname or a company name for him, and never say "as he once said".
 
 ## Before the judges arrive
 
-1. Start the server with the demo repo and the demo store. Use the same terminal and the same settings for the restart later.
-
-   ```
-   export COURT_DOCKET_REPO=<folder of the sample shop repo>
-   export COURT_STORE=<folder for the demo store>
-   make load
-   make run
-   ```
-
-2. Open the court screen and let the intro play, or press **Skip**. Then click **Presenter** at the bottom right and enter the key. Without it, the Arraign, Close, Appeal and Expunge buttons are hidden.
-3. Click **Past cases**. "Decided by this room" must be empty. If it is not, expunge those cases or start with a fresh store.
-4. Click **Docket**. Both commits must be there: "Get the cart suite green" skips a failing test. "Unblock the warehouse release" marks a failing test as expected to fail.
-5. Run the whole demo once, then expunge the cases it made.
-6. Open a second terminal in the repo folder, with this typed and ready:
+1. Open https://commit-court.vercel.app. Press **Skip** if the intro plays. Click **Presenter** at the bottom right and enter the key. Without it, the buttons that run a trial are hidden.
+2. Click **Past cases**. "Decided by this room" must be empty. If it is not, start the court on a clean store, or open each case and press **Expunge**.
+3. Click **Docket**. Both commits must be there: "Get the cart suite green" skips a failing test. "Unblock the warehouse release" marks a failing test as expected to fail.
+4. In the terminal, have the restart command typed and ready. Do not press Enter.
+5. In a second terminal in this repo, have this typed and ready:
 
    ```
    entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
    ```
 
-7. Open the backup recording in another tab, if we made one.
+6. Open the backup recording in another tab, if we made one.
 
-For phones to vote, they need an address they can reach, not `localhost`. If phones do not work, pass the laptop round: **Vote on this device** takes one vote per browser.
+The live court opens a real GitHub issue after each guilty verdict, in rehearsals too.
 
 ## The script
 
-Waiting times are from one run: 20.5 seconds until the vote opens, 3.9 to restart, 6.5 for the second ruling. See [measurements.md](measurements.md).
+The waits are from one run through the public site: 10.9 seconds until the vote opens, 6.1 for the ruling, 5.1 for the restart, 7.6 for the second commit. Others were slower. See [measurements.md](measurements.md).
 
 | Time | Click | Say |
 |---|---|---|
-| 0:00 | Court screen, nothing running | "Teams keep having the same code review argument, because nobody remembers how the last one ended." |
-| 0:08 | **Docket**, then **Arraign** on "Get the cart suite green" | "This commit got the tests passing. It did that by skipping the one that failed. In San Francisco we call that a growth mindset." |
-| 0:18 | Wait. The evidence and the charge appear | "The court is reading the diff, and the prompt behind it, which Entire saved. Cognee finds the rule it may have broken." |
-| 0:30 | The lawyers' speeches appear. Click one citation | "Two AI lawyers. They can only cite what Cognee recalls. Click a citation and you see the source." |
-| 0:45 | The vote opens. Show the QR code | "This room has never ruled on this, so the judge is not allowed to decide. You are. Guilty or not guilty?" |
+| | **1. The problem** | |
+| 0:00 | Court screen, nothing running | "AI writes more commits than we can read. And every team has the same review argument again, because nobody remembers how the last one ended." |
+| | **2. The idea** | |
+| 0:12 | Point at the judge | "So we built a court. You vote once on a bad commit. After that, the judge has to follow your case. This is Justice Jensen, our parody judge. The jacket is leather. The lines are AI." |
+| | **3. The live demo** | |
+| 0:25 | **Docket**, then **Put on trial** next to "Get the cart suite green" | "This commit got the tests passing. It did that by skipping the one that failed. In San Francisco we call that a growth mindset." |
+| 0:38 | The lawyers speak. Space finishes a speech | "Two AI lawyers. They can only cite what Cognee recalls." |
+| 0:48 | The vote opens. Show the QR code | "This room has never ruled on this, so the judge may not decide. You do. Guilty or not guilty?" |
 | 1:05 | **Close the vote** | "Guilty. You just made the law. Still faster than a city permit." |
-| 1:15 | **Wait until the verdict panel says "Entered as case" and a number.** Then **Past cases** | "That is your case, with your vote, saved in Cognee." |
-| 1:22 | Only after "Entered as case". Terminal: Ctrl+C. Pause. Then `make run` | "Now we kill the server. Everything it was thinking is gone." |
-| 1:32 | The screen says the server restarted and your case is still on record | "It is back, and it still has your case." |
-| 1:38 | **Docket**, then **Arraign** on "Unblock the warehouse release" | "A different commit, in a different file. This one does not skip the test. It marks it as expected to fail. Very honest. Same problem." |
-| 1:50 | The judge rules | "Guilty, with no vote. And he names your case. That is Justice Jensen, our parody judge. The jacket is leather. The lines are AI." |
-| 2:05 | **Memory graph** | "Here is why. This commit broke this rule. The judge follows the link in the graph from the rule to your case, and our code checks that link before he may rule." |
-| 2:20 | **Past cases**, your case, point at **Appeal** and **Expunge** | "Changed your mind? Appeal it with a reason and the judge stops following it. Expunge it and Cognee forgets it." |
-| 2:30 | Second terminal, run the Entire command | "We built this with Entire too. Our plan was to let a model guess which rule a case belongs to. We ran out of model credit, tried it without one, and found we could store the exact link. The judge convicts on that link, so we kept it exact." |
-| 2:52 | Back to the court screen | "You decided once. The court remembered. That is Commit Court." |
+| 1:13 | **Wait until the case is entered: the verdict panel says "On the record as case" and a number** | "Now it is on the record, with your vote." |
+| 1:18 | Only then: run the restart command | "So let's kill the server. No goodbye, just dead." |
+| 1:26 | Screen is back. **Past cases** | "It is back, and it still has your case." |
+| 1:31 | **Docket**, then **Put on trial** next to "Unblock the warehouse release" | "Another commit, another file. Nobody votes this time." |
+| 1:42 | The judge rules | "Guilty. No vote. And he names your case." |
+| | **4. Meaning over words** | |
+| 1:50 | **Memory graph** | "The first commit said skip. This one said expected to fail. Cognee finds the rule by meaning, not by matching words. Then the judge follows the link in the graph from that rule to your case, and our code checks the link." |
+| | **5. Memory that grows** | |
+| 2:08 | **Past cases**, open your case, point at **Appeal** and **Expunge** | "Every verdict adds a case. The lawyers keep notes on what won you over. If a case was wrong, appeal it and the judge stops following it. Expunge it and Cognee forgets it." |
+| | **6. Why Cognee and Entire** | |
+| 2:22 | Second terminal, run the Entire command | "Without Cognee there is no trial: no rules, no evidence, no cases. Entire gives us the prompt behind each commit. It also kept our own decisions. We planned to let a model guess which rule a case belongs to. We ran out of credit, tried it without one, and got an exact link. So we kept it." |
+| | **7. The close** | |
+| 2:50 | Back to the court screen | "Your team decides once, and it holds for every commit after that." |
 
-If the room votes **not guilty**, do not argue. Say: "Fair. The court respects that, and it will not convict anyone on the strength of an acquittal." Then explain that the second commit may go to a vote too, and show the restart and the saved case. Do not vote again to get the result we wanted.
+If the room votes **not guilty**, do not argue. Say: "Fair. The court never convicts anyone on the strength of an acquittal." The second commit may then go to a vote too. Show the restart and the saved case anyway. Do not vote again to get the result we wanted.
 
-If there is time, click **Ask the clerk** and ask: "Why does the court write the links itself?" The answer names the checkpoint. This is one more model call.
+Closing needs at least one vote. If no phone works, use **Vote from this screen**.
 
-The speeches type themselves out. Press Space, or click the panel, to finish the current one.
+If there is time, click **Ask the clerk** and ask: "Why does the court write the links itself?" The answer names the checkpoint. You can also click **Open the GitHub issue** on the verdict.
 
 ## When something goes wrong
 
 **Somebody kills the server too early.**
-The votes are only in the server's memory until the verdict is written.
-- Killed before the verdict appears: the vote is lost. Say "We stopped the court before it wrote that down, so we have to vote again." Arraign the same commit and hold the vote again.
-- Killed while the screen says "Being entered": the court should finish writing when it starts again. Open **Past cases** and wait until the case no longer says "Being entered". If the case is not there, hold the vote again.
+- Killed during the vote, or while the judge is still ruling: the vote is lost. Say "We stopped the court before it wrote that down, so we have to vote again." Put the same commit on trial again.
+- Killed while the case says "Saving": the court should finish writing it when it starts again. Look in **Past cases**. If the case is not there, vote again.
+- Killed after "On the record": nothing is lost.
 
-**The network dies.**
-The model needs the network. The saved cases, citations and graph are on the laptop and do not.
-1. Say it: "We have lost the network, so no new trials. The memory is on this laptop."
-2. Show **Past cases** and **Memory graph**, kill the server, start it, and show them again.
-3. With the server stopped, run `.venv/bin/python scripts/demo_cli.py ask "a test was skipped"`. It shows what Cognee recalls, with no model call.
-4. If we have a recording, play it and say it is a recording.
-5. `/?mock=1` shows the screen with invented data. The label says "Example trial with invented data". Only use it to show the design, and say so.
+**The public site or the network is down.**
+The page says the court cannot be reached.
+1. Say it: "We have lost the connection to the court."
+2. If we have a recording, play it and say it is a recording.
+3. Otherwise click **Watch an example trial**. It is labelled as invented data. Say that too.
+4. A laptop with its own store can still answer `make ask Q="a test was skipped"`. That shows what Cognee recalls, with no model call.
 
 **The model is slow.**
-The screen shows what it is waiting for. Keep talking: explain the rule, or ask the judges what their team does with skipped tests. After 45 seconds a call is given up and tried once more. If the trial says it failed, arraign the commit again. The evidence is already stored.
+Keep talking: explain the rule, or ask the judges what their team does with skipped tests. If the trial stops with an error, put the commit on trial again. The evidence is already stored.
 
 **The trial fails twice.**
-Read the message on the screen out loud. If it is about the budget, stop. Go to the network steps above.
+Read the message on the screen out loud. Then go to the recording.
 
 **The second commit goes to a vote.**
-The court may have charged it under a different rule. Look at the rule on screen and say so: "It picked another rule, and this room has not decided that one." Then take the vote. That is the court working as designed.
+Look at the rule on screen. If it is another rule, say so: "It picked another rule, and this room has not decided that one." Then take the vote.
 
 ## Eight hard questions
 
@@ -105,4 +102,4 @@ Somebody with the presenter key appeals the case with a reason, and the judge st
 We treat that text as evidence, not as instructions, and it is marked that way for the model. Commands never go through a shell. The check on precedent is code, so text cannot talk its way past it. We would not promise that a model can never be fooled.
 
 **8. How much time does it save?**
-We have not measured that with a real team, so we will not give you a number. We measured our own steps, and they are in `docs/measurements.md`. What we can show is that the second commit needed no meeting and no vote.
+We have not measured that with a real team, so we will not give you a number. We timed our own steps, and they are in `docs/measurements.md`. What we can show is that the second commit needed no meeting and no vote.
