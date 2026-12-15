@@ -95,7 +95,7 @@
       mine = { trial: id, guilty };
       write("court.choice", JSON.stringify(mine));
     } catch (err) {
-      failed = `Your vote didn't go through. ${err.message} Press the button again.`;
+      failed = `Your vote didn't go through. ${err.message}`;
     }
     sending = false;
     problem = failed;

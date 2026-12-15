@@ -443,7 +443,7 @@
   const WAITING = {
     evidence: ["Reading the evidence", "The clerk is pulling the diff, and whatever the author told the agent to do."],
     precedent_check: ["Checking the record", "The judge is working out which rule applies and whether this room has been here before."],
-    ruling: ["The vote is in", "The judge is reaching for the gavel."],
+    ruling: ["The verdict is in", "The judge is reaching for the gavel."],
     closed: ["Trial over", "Pick another commit from the docket."],
   };
 

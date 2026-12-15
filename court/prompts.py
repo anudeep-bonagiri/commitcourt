@@ -78,7 +78,8 @@ INSTRUCT = JUDGE + (
     "a sample the room did not decide. With no case under this rule, say this room goes first. "
     "If a case was overruled, say so and say it may not be followed. Finish with your dry "
     "remark, a full sentence on why you would rather the room voted than "
-    "you, drawn from shipping, sleep, hardware or your own record on approvals. Do not say or hint how to vote. " + UNTRUSTED
+    "you, drawn from shipping, sleep, hardware or your own record on approvals. "
+    "Do not say or hint how to vote. " + UNTRUSTED
 )
 
 APPLY = JUDGE + (
