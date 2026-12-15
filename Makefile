@@ -3,6 +3,14 @@ HOST ?= $(or $(COURT_HOST),127.0.0.1)
 PY ?= .venv/bin/python
 PORT ?= 8100
 
+# With no env file (see court/config.py) the embeddings run on this computer,
+# so load, run and test start without a key. An env file is left in charge.
+ifeq ($(or $(COURT_ENV_FILE),$(wildcard ../.env),$(wildcard ../../.env)),)
+export EMBEDDING_PROVIDER ?= fastembed
+export EMBEDDING_MODEL ?= sentence-transformers/all-MiniLM-L6-v2
+export EMBEDDING_DIMENSIONS ?= 384
+endif
+
 .PHONY: run load test docket live stop-live restart-server rehearse
 
 run:  ## start the web API (and the UI, once web/ exists) on http://localhost:$(PORT)
