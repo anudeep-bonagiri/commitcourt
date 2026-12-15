@@ -1,0 +1,304 @@
+"""The court's public SDK: what happens in a trial, one function per step."""
+
+from collections.abc import Callable
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from court import cases, docket, memory, model, prompts
+from court.cases import EVIDENCE, LAW, NOTES, PRECEDENT, Case
+from court.docket import Commit
+from court.errors import CourtError, NotFound
+from court.memory import Hit, Link, Node
+
+QUOTE_LIMIT = 280
+Side = Literal["prosecution", "defense"]
+
+
+class Citation(BaseModel):
+    kind: Literal["statute", "case", "evidence"]
+    label: str
+    quote: str
+    node_id: str | None = None
+
+
+class Speech(BaseModel):
+    text: str
+    citations: list[Citation]
+
+
+class Charge(BaseModel):
+    """What the commit is tried for, with the recalled rule and evidence behind it."""
+
+    statute: str
+    supported: bool
+    facts: str
+    rule: Hit
+    evidence: list[Hit]
+
+
+class Holding(BaseModel):
+    holding: str
+    sentence: str
+
+
+# --- What the model is asked to fill in ----------------------------------------------
+
+
+class SpeechDraft(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
+    sources: list[str]
+
+
+class ChargeDraft(BaseModel):
+    statute: str = Field(description="The source id of the rule")
+    supported: bool
+    facts: str = Field(min_length=1, max_length=500)
+
+
+class ApplyDraft(BaseModel):
+    verdict: Literal["GUILTY", "NOT GUILTY"]
+    text: str = Field(min_length=1, max_length=1200)
+    holding: str = Field(min_length=1, max_length=400)
+    sentence: str = Field(min_length=1, max_length=400)
+    sources: list[str]
+
+
+class HoldingDraft(BaseModel):
+    holding: str = Field(min_length=1, max_length=400)
+    sentence: str = Field(min_length=1, max_length=400)
+
+
+# --- Sources: what a speaker may cite ------------------------------------------------
+
+
+class Sources:
+    """Recalled texts under short ids. A speaker cites an id, and the court looks it up."""
+
+    def __init__(self, hits: list[Hit]):
+        unique = {(hit.entry, hit.text): hit for hit in hits}
+        self.by_id = {f"S{i}": hit for i, hit in enumerate(unique.values(), 1)}
+
+    def render(self) -> str:
+        body = "\n\n".join(
+            f"[{key}] {hit.kind}: {hit.label}\n{_fence(hit.text)}" for key, hit in self.by_id.items()
+        )
+        return f"<sources>\n{body}\n</sources>"
+
+    def known(self, ids: list[str]) -> list[Hit]:
+        return [self.by_id[key] for key in dict.fromkeys(i.strip("[] ") for i in ids)
+                if key in self.by_id]  # fmt: skip
+
+    def problem(self, ids: list[str], needs: Callable[[Hit], bool], what: str) -> str | None:
+        if any(needs(hit) for hit in self.known(ids)):
+            return None
+        return f"`sources` must contain the id of {what}."
+
+
+def _fence(text: str) -> str:
+    return text.replace("<sources>", "").replace("</sources>", "")
+
+
+def _citations(hits: list[Hit]) -> list[Citation]:
+    kinds = {"Statute": "statute", "Procedure": "statute", "Case": "case"}
+    return [
+        Citation(
+            kind=kinds.get(hit.kind, "evidence"),
+            label=hit.label,
+            quote=hit.text[:QUOTE_LIMIT],  # the recalled text itself, never the model's copy
+            node_id=hit.node_id,
+        )
+        for hit in hits
+        if hit.kind != "Argument"
+    ]
+
+
+def _case_hit(case: Case, text: str) -> Hit:
+    note = " This case was overruled on appeal and may not be followed."
+    text += note if case.status == "overruled" else ""
+    return Hit(f"case:{case.number}", "Case", case.name, case.node.id, text, None)
+
+
+def cases_under(heading: str) -> list[tuple[Case, Hit]]:
+    """The cases the graph links to this statute, the room's own first, newest first."""
+    view = memory.graph()
+    found = cases.under_statute(view, heading)
+    found.sort(key=lambda case: case.source != "room")
+    return [(case, _case_hit(case, view.nodes[case.node.id]["text"])) for case in found]
+
+
+def _similar_cases(query: str, known: list[tuple[Case, Hit]]) -> list[Hit]:
+    """The closest cases by wording, without repeating the linked ones, with their status."""
+    linked = {hit.entry for _, hit in known}
+    on_record = {f"case:{case.number}": case for case in cases.from_graph(memory.graph())}
+    hits = memory.recall(query, [PRECEDENT], 4)
+    return [
+        _case_hit(on_record[hit.entry], hit.text)
+        for hit in hits
+        if hit.entry in on_record and hit.entry not in linked
+    ][:2]
+
+
+# --- The steps of a trial ------------------------------------------------------------
+
+
+def arraign(sha: str) -> Commit:
+    """Enter the commit's diff and checkpoint into memory as evidence."""
+    commit = docket.find(sha)
+    node = Node("Commit", commit.sha, name=f"{commit.sha[:7]} {commit.subject}")
+    if node.id in memory.graph().nodes:
+        return commit
+    prompt = docket.checkpoint_prompt(commit)
+    asked = prompt or "No checkpoint prompt is on the record."
+    text = (
+        f"Commit {commit.sha[:7]}: {commit.subject}\n"
+        f"What the author asked the coding agent:\n{asked}\n\nThe diff:\n{docket.diff(commit)}"
+    )
+    nodes, links = [node], []
+    if commit.checkpoint_id:
+        checkpoint = Node(
+            "Checkpoint",
+            commit.checkpoint_id,
+            name=f"checkpoint {commit.checkpoint_id[-4:]}",
+            text=asked,
+            props={"checkpoint_id": commit.checkpoint_id},
+        )
+        nodes.append(checkpoint)
+        links.append(Link(node, "evidenced_by", checkpoint))
+    memory.enter(
+        f"evidence:{commit.sha}",
+        text,
+        node_sets=[EVIDENCE, _own_set(commit)],
+        about=node,
+        nodes=nodes,
+        links=links,
+    )
+    return commit
+
+
+def _own_set(commit: Commit) -> str:
+    return f"evidence_{commit.sha[:12]}"
+
+
+def charge(commit: Commit) -> Charge:
+    """Find the one statute the evidence breaks, among the statutes recalled for it."""
+    evidence = memory.recall(
+        f"{commit.subject}: what was asked and what the diff changed", [_own_set(commit)], 6
+    )
+    if not evidence:
+        raise CourtError("The court's memory returned no evidence, so there is nothing to try.")
+    by_meaning = "\n".join(hit.text for hit in evidence)
+    rules = [hit for hit in memory.recall(by_meaning, [LAW], 20) if hit.kind == "Statute"]
+    if not rules:
+        raise CourtError("The court's memory returned no statute, so there is nothing to charge.")
+    sources = Sources([*rules, *evidence])
+
+    def is_rule(hit: Hit) -> bool:
+        return hit.kind == "Statute"
+
+    draft = model.structured(
+        prompts.CHARGE,
+        sources.render(),
+        ChargeDraft,
+        lambda d: sources.problem([d.statute], is_rule, "one rule"),
+    )
+    rule = sources.known([draft.statute])[0]
+    return Charge(
+        statute=rule.label,
+        supported=draft.supported,
+        facts=draft.facts,
+        rule=rule,
+        evidence=evidence,
+    )
+
+
+def _speak(system: str, task: str, sources: Sources, needs=None, what="") -> Speech:
+    draft = model.structured(
+        system,
+        f"{task}\n\n{sources.render()}",
+        SpeechDraft,
+        lambda d: sources.problem(d.sources, needs or (lambda hit: True), what or "a source"),
+    )
+    return Speech(text=draft.text, citations=_citations(sources.known(draft.sources)))
+
+
+def argue(side: Side, commit: Commit, charged: Charge) -> Speech:
+    """One counsel's argument. Each side reads its own private notes and never the other's."""
+    linked = cases_under(charged.statute)
+    notes = memory.recall(f"{charged.statute} {charged.facts}", [NOTES[side]], 2)
+    sources = Sources(
+        [
+            charged.rule,
+            *charged.evidence[:4],
+            *[hit for _, hit in linked[:3]],
+            *_similar_cases(charged.facts, linked),
+            *notes,
+        ]
+    )
+    return _speak(
+        prompts.COUNSEL.format(role=f"counsel for the {side}", aim=prompts.AIMS[side]),
+        f"The charge is under: {charged.statute}",
+        sources,
+        lambda hit: hit.kind in ("Statute", "Commit"),
+        "the rule or the evidence",
+    )
+
+
+def instruct(commit: Commit, charged: Charge) -> Speech:
+    """The judge tells the room the rule and the earlier cases under it."""
+    linked = cases_under(charged.statute)
+    procedure = memory.recall("burden of proof, the vote, citing precedent", [LAW], 8)
+    sources = Sources(
+        [
+            charged.rule,
+            *[hit for _, hit in linked[:4]],
+            *_similar_cases(charged.facts, linked),
+            *[hit for hit in procedure if hit.kind == "Procedure"][:4],
+        ]
+    )
+    return _speak(
+        prompts.INSTRUCT,
+        f"The charge is under: {charged.statute}",
+        sources,
+        (lambda hit: hit.kind == "Case") if linked else None,
+        "every case under this rule" if linked else "",
+    )
+
+
+def write_holding(charged: Charge, verdict: str, guilty: int, not_guilty: int) -> Holding:
+    """Put the room's verdict into words. The verdict itself is already decided."""
+    procedure = memory.recall(f"what a {verdict.lower()} verdict requires", [LAW], 6)
+    sources = Sources([charged.rule, *[h for h in procedure if h.kind == "Procedure"][:3]])
+    draft = model.structured(
+        prompts.RULING,
+        f"What the commit did: {_fence(charged.facts)}\nThe vote: {guilty} guilty, "
+        f"{not_guilty} not guilty.\nThe verdict: {verdict}.\n\n{sources.render()}",
+        HoldingDraft,
+    )
+    return Holding(
+        holding=draft.holding, sentence=draft.sentence if verdict == "GUILTY" else "None."
+    )
+
+
+def notes_for(case: Case, prosecution: Speech, defense: Speech) -> dict[str, str]:
+    """What each counsel writes down privately: what they argued and how the room took it."""
+    won = case.verdict == "GUILTY"
+    vote = f"{case.guilty} guilty to {case.not_guilty} not guilty"
+    return {
+        side: f"In {case.name}, charged under {case.statute}, I argued: {speech.text} "
+        f"The room voted {vote}, so this argument {'won' if did_win else 'lost'}."
+        for side, speech, did_win in (
+            ("prosecution", prosecution, won),
+            ("defense", defense, not won),
+        )
+    }
+
+
+def expunge(number: int) -> int:
+    """Forget a case, both counsel's notes on it and any appeal of it."""
+    cases.get(number)
+    for entry in (f"note:prosecution:{number}", f"note:defense:{number}", f"appeal:{number}"):
+        memory.forget(entry)
+    if not memory.forget(f"case:{number}"):
+        raise NotFound(f"There is no case {number} on the record.")
+    return number
