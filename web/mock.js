@@ -177,7 +177,7 @@
       timers.clear();
       trial = null;
       cases.forEach((c) => { if (c.status === "entering") c.status = "entered"; });
-      offUntil = Date.now() + 3500;
+      offUntil = Date.now() + 5000;
       started = new Date(offUntil).toISOString();
     },
     // Used by vote.html, which has no court screen of its own in mock mode.

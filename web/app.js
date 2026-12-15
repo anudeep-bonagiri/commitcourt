@@ -1145,7 +1145,7 @@
         document.head.append(s);
       });
       $("mock").hidden = false;
-      $("mock-restart").addEventListener("click", () => { Court.mock.restart(); poll(); });
+      $("mock-restart").addEventListener("click", () => { Court.mock.restart(); complain({ unreachable: true }); poll(); });
     }
     document.querySelectorAll(".watch").forEach((n) => { n.href = EXAMPLE; });
     paintPresenter();
