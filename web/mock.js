@@ -108,19 +108,25 @@
   }
 
   function graph() {
-    const nodes = Object.values(RULES).map((r) => ({ id: r.id, label: r.label, type: "statute" }));
+    // Invented places, in the form the real map has: like items near each other.
+    const at = (x, y, z, text) => ({ x, y, z, words: text.split(/\s+/).length, text: text.slice(0, 240) });
+    const spot = { M1: [0.1, -0.5, 0.3], M2: [-0.3, -0.6, -0.4], M3: [0.5, -0.7, -0.5] };
+    const nodes = Object.entries(RULES).map(([k, r]) => ({ id: r.id, label: r.label, type: "statute", ...at(...spot[k], r.quote) }));
     const edges = [];
-    cases.forEach((c) => {
-      nodes.push({ id: `case-${c.number}`, label: c.name, type: "case" });
+    cases.forEach((c, i) => {
+      nodes.push({ id: `case-${c.number}`, label: c.name, type: "case", ...at(-0.7 + (i % 5) * 0.35, 0.6 - (i % 2) * 0.3, 0.4 - (i % 3) * 0.4, `${c.title}. ${c.holding} ${c.sentence}`) });
       const r = Object.values(RULES).find((x) => x.label === c.statute);
       edges.push({ source: `case-${c.number}`, target: r.id, label: "charged_under" });
     });
     if (trial) {
       const id = `commit-${trial.commit.sha.slice(0, 4)}`;
-      nodes.push({ id, label: trial.commit.subject, type: "commit" }, { id: "evidence-1", label: "Checkpoint (mock)", type: "evidence" });
+      nodes.push({ id, label: trial.commit.subject, type: "commit", ...at(0.8, 0.1, 0.6, trial.commit.subject) },
+        { id: "evidence-1", label: "Checkpoint (mock)", type: "evidence", ...at(1, -0.2, 0.2, "Mock session. Two tests still fail. I will mark them as skipped for now.") });
       edges.push({ source: id, target: RULES[trial.rule].id, label: "breaks" }, { source: id, target: "evidence-1", label: "recorded_in" });
     }
-    return { nodes, edges, highlight: trial ? trial.path.map((p) => p.id) : [] };
+    const similar = [{ source: RULES.M2.id, target: RULES.M3.id, score: 0.71 }, { source: "case-1", target: "case-2", score: 0.66 }]
+      .filter((p) => [p.source, p.target].every((id) => nodes.some((n) => n.id === id)));
+    return { nodes, edges, similar, highlight: trial ? trial.path.map((p) => p.id) : [] };
   }
 
   const ROUTES = {

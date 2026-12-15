@@ -223,14 +223,19 @@
       ctx.fillText(text, x, y);
     }
 
+    // A cited name always gets a place: below, above, or further down. Others need room.
     function plate(n, gold, alpha) {
-      const size = gold ? 23 * big : 14, weight = gold ? 700 : 600, high = size * 1.28 * u;
-      const lines = wrap(n.label, size, weight, gold ? spacing * 0.88 - 24 * u : 190 * u, 2);
+      const size = gold ? (route.length ? 26 * big : 16) : 14, weight = gold ? 700 : 600, high = size * 1.28 * u;
+      const lines = wrap(n.label, size, weight, gold && route.length ? spacing * 0.88 - 24 * u : 200 * u, 2);
       const w = Math.max(...lines.map((l) => width(l, size, weight))) + (gold ? 24 : 14) * u, h = lines.length * high + (gold ? 14 : 7) * u;
       const x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, n.sx));
       let b = box(x, n.sy + badge(n) + 8 * u + h / 2, w, h);
-      if (gold) for (let i = 0; i < 12 && !free(b); i++) b = { ...b, y: b.y + 12 * u }; // turned end on
-      if (!free(b)) return;
+      if (gold && !free(b)) {
+        const above = { ...b, y: n.sy - badge(n) - 8 * u - h };
+        if (above.y > 0 && free(above)) b = above;
+        else for (let i = 0; i < 40 && !free(b); i++) b = { ...b, y: b.y + 8 * u };
+      }
+      if (!free(b)) return false;
       taken.push(b);
       ctx.globalAlpha = alpha;
       ctx.beginPath();
@@ -240,9 +245,10 @@
       if (!gold) { ctx.strokeStyle = KIND[n.kind].color; ctx.lineWidth = 1.2 * u; ctx.stroke(); }
       lines.forEach((l, i) => say(l, b.x + b.w / 2, b.y + (b.h - lines.length * high) / 2 + (i + 0.5) * high, size, weight, gold ? "#1a1230" : "#eef2ff"));
       ctx.globalAlpha = 1;
+      return true;
     }
 
-    const badge = (n) => (route.includes(n) ? 12 + (44 * big - 12) * lift : lit.has(n) || n === hover || n === picked ? 17 : 9.5) * u * n.k;
+    const badge = (n) => (route.includes(n) ? 12 + (48 * big - 12) * lift : lit.has(n) || n === hover || n === picked ? 17 : 9.5) * u * n.k;
 
     function drawBadge(n, alpha) {
       const gold = lit.has(n), r = badge(n), g = r * (gold ? 4.4 : 4);
@@ -272,7 +278,7 @@
       ctx.globalAlpha = alpha * 0.85;
       ctx.drawImage(gold ? art.gold : art[n.kind], n.sx - g / 2, n.sy - g / 2, g, g);
       ctx.globalCompositeOperation = "source-over";
-      const d = n.dots, dot = Math.max(1.2, 2.5 * u * n.k);
+      const d = n.dots, dot = Math.max(0.7, 1.35 * u * n.k);
       // Most dots in the colour of the kind, every fourth one lighter.
       for (const pale of [false, true]) {
         ctx.globalAlpha = alpha;
@@ -281,7 +287,9 @@
         for (let i = 0; i < d.length; i += 3) {
           if ((i % 12 === 0) !== pale) continue;
           const x = d[i] * cy + d[i + 2] * sy, z0 = d[i + 2] * cy - d[i] * sy, y = d[i + 1] * cp - z0 * sp;
-          ctx.rect(n.sx + x * n.k, n.sy + y * n.k, dot, dot);
+          const px = n.sx + x * n.k, py = n.sy + y * n.k;
+          ctx.moveTo(px + dot, py);
+          ctx.arc(px, py, dot, 0, 7);
         }
         ctx.fill();
       }
@@ -293,10 +301,10 @@
       const from = badge(e.s) + 4 * u, to = d - badge(e.t) - 5 * u;
       if (to - from < 8 * u) return;
       const at = (p) => [e.s.sx + ux * p, e.s.sy + uy * p];
-      const head = (gold ? 20 * big : 8) * u;
+      const strong = gold && route.length > 1, head = (strong ? 20 * big : gold ? 12 : 8) * u;
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = ctx.fillStyle = gold ? GOLD : PALE;
-      ctx.lineWidth = (gold ? 5 * big : 1.2) * u;
+      ctx.lineWidth = (strong ? 5 * big : gold ? 2.6 : 1.2) * u;
       ctx.setLineDash(e.dotted ? [ctx.lineWidth * 1.2, ctx.lineWidth * 3] : []);
       ctx.beginPath();
       ctx.moveTo(...at(from));
@@ -318,7 +326,7 @@
     const pointed = (e) => e === hover || e.s === hover || e.t === hover || (picked && (e.s === picked || e.t === picked));
     function relation(e, alpha, gold) {
       const text = e.score !== undefined && pointed(e) ? `${e.label}, ${e.score.toFixed(2)}` : e.label;
-      const size = gold ? 22 * big : 12, weight = gold ? 700 : 500;
+      const size = gold ? (route.length ? 25 * big : 14) : 12, weight = gold ? 700 : 500;
       const dx = e.t.sx - e.s.sx, dy = e.t.sy - e.s.sy, d = Math.hypot(dx, dy) || 1, w = width(text, size, weight), h = size * 1.3 * u;
       if (!text || d - badge(e.s) - badge(e.t) < w + 14 * u) return;
       let angle = Math.atan2(dy, dx);
@@ -343,7 +351,7 @@
     }
 
     function axes() {
-      const X = W * 0.43, Y = H * 0.43, Z = W * 0.3, from = { x: -X, y: Y, z: -Z }, a = place(from);
+      const X = W * 0.34, Y = H * 0.41, Z = W * 0.2, from = { x: -X, y: Y, z: -Z }, a = place(from);
       ctx.strokeStyle = ctx.fillStyle = "#5c6480";
       ctx.lineWidth = 1.4 * u;
       ctx.globalAlpha = route.length ? 1 - lift * 0.6 : 1;
@@ -385,7 +393,11 @@
       ctx.textAlign = "center";
     }
 
-    const hint = `Near means close in meaning. One dot is ${perDot > 1 ? `about ${perDot.toFixed(1)} words` : "one word"}. Solid is a fact, dotted is inferred.`;
+    // With more words than dots to spare, the line says how many words a dot stands for.
+    const counted = raws.some((raw) => raw.words);
+    const hint = counted
+      ? `Near means close in meaning. One dot is ${perDot > 1 ? `about ${perDot.toFixed(1)} words` : "one word"}. Solid is a fact, dotted is inferred.`
+      : "Solid is a fact, dotted is inferred.";
 
     function paint(now) {
       project(now);
@@ -400,15 +412,16 @@
 
       const focus = hover && hover.id ? hover : picked;
       const dim = 1 - lift * 0.84;
-      const fade = (n) => (route.includes(n) ? 1 : n === focus ? 1 : (0.45 + n.near * 0.55) * dim);
+      const fade = (n) => (route.includes(n) || n === focus || (!route.length && lit.has(n)) ? 1 : (0.45 + n.near * 0.55) * dim);
       const order = [...nodes].sort((a, b) => a.near - b.near);
       for (const n of order) if (!route.includes(n)) drawCloud(n, fade(n));
       for (const e of [...alike, ...edges]) {
         if (steps.includes(e)) continue;
         const near = (e.s.near + e.t.near) / 2;
-        drawLink(e, pointed(e) ? 1 : (e.dotted ? 0.35 : 0.35 + near * 0.5) * dim, false);
+        const both = !route.length && !e.dotted && lit.has(e.s) && lit.has(e.t);
+        drawLink(e, pointed(e) || both ? 1 : (e.dotted ? 0.45 : 0.35 + near * 0.5) * dim, both);
       }
-      for (const n of order) if (!route.includes(n)) drawBadge(n, fade(n));
+      for (const n of [...order].sort((a, b) => lit.has(a) - lit.has(b))) if (!route.includes(n)) drawBadge(n, fade(n));
       for (const n of route) drawCloud(n, 0.75);
       for (const e of steps) drawLink(e, lift, true);
       for (const n of route) drawBadge(n, 1);
@@ -419,9 +432,12 @@
       for (const e of steps) relation(e, lift, true);
       if (focus && !route.includes(focus)) plate(focus, false, 1);
       if (!route.length) {
-        const named = [...nodes].sort((a, b) => lit.has(b) - lit.has(a) || b.near - a.near).slice(0, Math.max(7, lit.size));
+        // Cited items first, then the nearest, with rules, cases and commits ahead of the rest.
+        const rank = (n) => (lit.has(n) ? 9 : 0) + n.near + (n.kind === "other" ? 0 : 0.6);
+        const named = [...nodes].sort((a, b) => rank(b) - rank(a));
+        let room = Math.max(8, lit.size + 3);
         for (const n of nodes) taken.push(box(n.sx, n.sy, badge(n) * 1.6, badge(n) * 1.6));
-        for (const n of named) if (n !== focus) plate(n, false, 0.55 + n.near * 0.45);
+        for (const n of named) if (room && n !== focus && plate(n, lit.has(n), lit.has(n) ? 1 : 0.6 + n.near * 0.4)) room--;
       }
       for (const e of [...edges, ...alike]) if (!steps.includes(e) && (pointed(e) || !route.length)) relation(e, pointed(e) ? 1 : 0.8, false);
 
@@ -434,6 +450,9 @@
         ctx.fill();
       }
       if (focus) panel(focus);
+      if (touched && route.length) return; // a turned path needs the room for its names
+      ctx.fillStyle = "rgba(5,11,28,.8)";
+      ctx.fillRect(0, H - 28 * u, W, 28 * u);
       say(touched ? hint : `${hint} Drag to turn, scroll to zoom.`, W / 2, H - 14 * u, 14, 500, "#9aa6d0");
     }
 
