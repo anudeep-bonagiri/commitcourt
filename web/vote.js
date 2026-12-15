@@ -25,10 +25,23 @@
   write("court.voter", voter);
   try { mine = JSON.parse(read("court.choice")); } catch (err) { mine = null; }
 
+  // A ruling that arrives while this page is open waits for the gavel on the big
+  // screen, so a phone does not give the result away.
+  const GAVEL_MS = 8000;
+  let before = null; // the trial this phone saw without a ruling
+  let ruledAt = 0;
+  function ruling() {
+    if (!trial || !trial.ruling) { before = trial ? trial.id : null; ruledAt = 0; return null; }
+    if (before !== trial.id) return trial.ruling;
+    ruledAt = ruledAt || Date.now();
+    return Date.now() - ruledAt >= GAVEL_MS ? trial.ruling : null;
+  }
+
   const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 
   function paint() {
     const open = Boolean(trial) && trial.phase === "voting";
+    const ruled = ruling();
     const choice = trial && mine && mine.trial === trial.id ? mine.guilty : null;
     $("buttons").hidden = !open;
     for (const [id, v] of [["guilty", true], ["not-guilty", false]]) {
@@ -48,8 +61,8 @@
     else if (sending) text = "Sending your vote.";
     else if (open) text = choice === null ? "What do you say?" : `You voted ${choice ? "guilty" : "not guilty"}. You can still change it.`;
     else if (trial.phase === "failed") text = "This trial stopped. Waiting for the next one.";
-    else if (trial.ruling) text = `${trial.ruling.verdict}. ${trial.decided_by === "precedent" ? "The judge followed this room's earlier case." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
-    else if (trial.phase === "ruling" || trial.phase === "closed") text = "The vote is closed.";
+    else if (ruled) text = `${ruled.verdict}. ${trial.decided_by === "precedent" ? "The judge followed this room's earlier case." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
+    else if (trial.phase === "ruling" || trial.phase === "closed") text = "The vote is closed. Watch the judge.";
     else text = "The vote opens after both sides have spoken.";
     set("status", text);
     $("status").className = problem ? "bad" : "";

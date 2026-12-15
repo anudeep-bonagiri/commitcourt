@@ -260,7 +260,6 @@
   // ---------- the ruling ----------
   function pathCards(t) {
     const cited = (t.ruling.cites || []).map((n) => (state.cases || []).find((c) => c.number === n)).filter(Boolean);
-    const guilty = t.ruling.verdict === "GUILTY";
     const row = [];
     (t.path || []).forEach((p, i) => {
       const type = String(p.type || "").toLowerCase();
@@ -272,7 +271,7 @@
         row.push(a);
       }
       const card = el("div", `step ${isCase ? "case" : isLaw ? "statute" : "commit"}`);
-      card.append(el("small", "", isCase ? "This room's earlier case" : isLaw ? (guilty ? "Rule it broke" : "Rule checked") : "New commit"));
+      card.append(el("small", "", isCase ? "This room's earlier case" : isLaw ? "Charged under" : "New commit"));
       const c = isCase && (cited.find((x) => p.label && String(p.label).includes(caseName(x))) || cited[0]);
       card.append(el("strong", "", isLaw || !isCase ? p.label : c ? caseName(c) : p.label));
       if (c) card.append(el("em", "", `Case ${c.number}: ${c.verdict}, the room voted ${c.guilty} to ${c.not_guilty}`));
@@ -373,8 +372,13 @@
     const latest = () => (state.trial && state.trial.id === t.id && state.trial.ruling ? state.trial : t);
     $("verdict").classList.remove("wait");
     paintVerdict(latest());
+    show.gavel = true;
+    paintShelf();
     if (!instant) {
       $("verdict").querySelector(".stamp").classList.add("slammed");
+      const count = $("verdict").querySelector(".facts");
+      count.classList.add("wait");
+      setTimeout(() => count.classList.remove("wait"), still.matches ? 0 : 450);
       $("sr").textContent = `${t.ruling.verdict}. ${caseName(t.ruling)}.`;
       await pause(900);
     }
@@ -399,7 +403,7 @@
   const WAITING = {
     evidence: ["Reading the evidence", "The clerk is collecting the diff and the agent session behind this commit."],
     precedent_check: ["Checking the record", "Which rule did it break, and has this room already decided a case under that rule?"],
-    ruling: ["Writing the ruling", "The judge is writing down what was decided."],
+    ruling: ["The vote is in", "The judge is reaching for the gavel."],
     closed: ["Closed", "This trial is closed."],
   };
 
@@ -409,8 +413,7 @@
     if (show.ruling) return show.ruling;
     if (t.phase === "failed") return "failed";
     const argued = t.prosecution || t.defense || t.phase === "arguments";
-    if (!argued) return "wait";
-    if (show.done.instructions && /ruling|closed/.test(t.phase)) return "wait";
+    if (!argued || show.decided) return "wait";
     const spoken = show.done.prosecution && show.done.defense;
     return spoken && t.phase !== "arguments" ? "judge" : "args";
   }
@@ -427,9 +430,10 @@
       note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error ? Court.sentence(t.error) : "The server gave no reason."), docketButton("Open the docket"));
     }
     if (view === "wait") {
-      const key = `${t.id}.${t.phase}`;
+      const phase = show.decided ? "ruling" : t.phase;
+      const key = `${t.id}.${phase}`;
       if (note.dataset.key !== key || changed) {
-        const [title, text] = WAITING[t.phase] || [t.phase, ""];
+        const [title, text] = WAITING[phase] || [phase, ""];
         const p = el("p", "waiting", "Working. ");
         p.append(clock(key));
         note.replaceChildren(el("h2", "", title), el("p", "", text), p);
@@ -517,11 +521,11 @@
   }
 
   // ---------- the record shelf ----------
-  const roomCases = () => ((state && state.cases) || []).filter((c) => c.source === "room");
-  const sampleCases = () => ((state && state.cases) || []).filter((c) => c.source !== "room");
+  const roomCases = () => visibleCases().filter((c) => c.source === "room");
+  const sampleCases = () => visibleCases().filter((c) => c.source !== "room");
 
   function paintShelf() {
-    const key = JSON.stringify(state.cases);
+    const key = JSON.stringify(visibleCases());
     if (shelf.dataset.key === key) return;
     const known = new Set([...shelf.querySelectorAll("[data-n]")].map((n) => n.dataset.n));
     const first = !shelf.dataset.key;
@@ -595,8 +599,31 @@
     }
   }
 
+  // The vote is over or a ruling is in: whatever was still being said stops here.
+  function cutSpeeches() {
+    if (show.decided) return;
+    show.decided = true;
+    show.picked = null;
+    gen++;
+    skip();
+    queue = Promise.resolve();
+    for (const a of Object.values(cast)) if (a.classList) a.classList.remove("speaking");
+    document.querySelectorAll(".flier").forEach((n) => n.remove());
+  }
+
+  // Cases that appeared during this trial stay off the shelf, the lists and the
+  // graph until the gavel lands.
+  function hiddenCases() {
+    if (!state || !state.trial || show.gavel || !show.known) return [];
+    return state.cases.filter((c) => !show.known.has(c.number));
+  }
+  function visibleCases() {
+    const hidden = new Set(hiddenCases());
+    return ((state && state.cases) || []).filter((c) => !hidden.has(c));
+  }
+
   function enqueue(key, work) {
-    if (show.queued[key]) return;
+    if (show.queued[key] || (show.decided && key !== "ruling")) return;
     show.queued[key] = true;
     const g = gen;
     const instant = fresh;
@@ -616,6 +643,11 @@
     sessionStorage.setItem("court.started", String(next.started_at));
     if ((t ? t.id : null) !== show.id || !before) reset(t ? t.id : null);
     if (t) {
+      if (!show.known) {
+        const old = before && before.cases.length ? before.cases : next.cases.filter((c) => c.status !== "entering");
+        show.known = new Set(old.map((c) => c.number));
+      }
+      if (t.ruling || /^(ruling|closed)$/.test(t.phase)) cutSpeeches();
       const byPrecedent = t.decided_by === "precedent" || (t.ruling && t.ruling.decided_by === "precedent");
       for (const k of ["prosecution", "defense", "instructions"]) {
         // With a precedent, the judge's words belong to the ruling itself.
@@ -766,7 +798,7 @@
   }
 
   function openCase(number) {
-    const c = ((state && state.cases) || []).find((x) => x.number === number);
+    const c = visibleCases().find((x) => x.number === number);
     if (!c) return openCases();
     const facts = el("dl", "facts");
     const fact = (k, v) => { if (v) facts.append(el("dt", "", k), el("dd", "", v)); };
@@ -842,6 +874,8 @@
     openSheet("graph", "What the court remembers", status, canvas, legend);
     const data = await attempt([], status, "Reading the graph.", api.graph);
     if (!data || sheetKind !== "graph") return;
+    const secret = hiddenCases().map(caseName);
+    if (secret.length) data.nodes = (data.nodes || []).filter((n) => !secret.some((s) => String(n.label).includes(s)));
     if (!(data.nodes || []).length) { status.replaceChildren(el("p", "", "The memory graph is empty.")); return; }
     const t = state && state.trial;
     const cited = [...(data.highlight || [])];
@@ -927,6 +961,8 @@
     ev.target.disabled = true;
     try {
       await api.close();
+      cutSpeeches();
+      layout();
       await poll();
     } catch (err) {
       if (err.badKey) openPresenter(err.message);

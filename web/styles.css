@@ -47,7 +47,7 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .panel { position: absolute; background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; padding: 14px 18px; display: none; }
 .panel h2 { font-size: 25px; line-height: 1.15; }
 .speech h2 { white-space: nowrap; }
-.panel.wait, .step.wait, .arrow.wait, .chip.wait, .none.wait { visibility: hidden; }
+.panel.wait, .facts.wait, .step.wait, .arrow.wait, .chip.wait, .none.wait { visibility: hidden; }
 .waiting { color: var(--dim); font-weight: 600; }
 .clock { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--ink); }
 #note { left: 24px; top: 92px; width: 470px; font-size: 22px; line-height: 1.35; }
