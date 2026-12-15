@@ -101,5 +101,5 @@ Somebody with the presenter key appeals the case with a reason, and the judge st
 **7. Can a commit trick the court with text in its diff or prompt?**
 We treat that text as evidence, not as instructions, and it is marked that way for the model. Commands never go through a shell. The check on precedent is code, so text cannot talk its way past it. We would not promise that a model can never be fooled.
 
-**8. How much time does it save?**
-We have not measured that with a real team, so we will not give you a number. We timed our own steps, and they are in `docs/measurements.md`. What we can show is that the second commit needed no meeting and no vote.
+**8. How fast is it?**
+In our run through the public site, the vote opened after 10.9 seconds and the second commit got its ruling in 7.6. Other runs were slower, and they are all in `docs/measurements.md`. We have not tried it with a real team yet.
