@@ -15,7 +15,7 @@ Justice Jensen is a labelled parody. Never use a surname or a company name for h
    make run
    ```
 
-2. Open the court screen, click **Presenter** at the bottom right and enter the key. Without it, the Arraign, Close, Appeal and Expunge buttons are hidden.
+2. Open the court screen and let the intro play, or press **Skip**. Then click **Presenter** at the bottom right and enter the key. Without it, the Arraign, Close, Appeal and Expunge buttons are hidden.
 3. Click **Past cases**. "Decided by this room" must be empty. If it is not, expunge those cases or start with a fresh store.
 4. Click **Docket**. Both commits must be there: "Get the cart suite green" skips a failing test. "Unblock the warehouse release" marks a failing test as expected to fail.
 5. Run the whole demo once, then expunge the cases it made.
@@ -63,7 +63,7 @@ The model needs the network. The saved cases, citations and graph are on the lap
 2. Show **Past cases** and **Memory graph**, kill the server, start it, and show them again.
 3. With the server stopped, run `.venv/bin/python scripts/demo_cli.py ask "a test was skipped"`. It shows what Cognee recalls, with no model call.
 4. If we have a recording, play it and say it is a recording.
-5. `/?mock=1` shows the screen with invented data. It is labelled MOCK. Only use it to show the design, and say so.
+5. `/?mock=1` shows the screen with invented data. The label says "Example trial with invented data". Only use it to show the design, and say so.
 
 **The model is slow.**
 The screen shows what it is waiting for. Keep talking: explain the rule, or ask the judges what their team does with skipped tests. After 45 seconds a call is given up and tried once more. If the trial says it failed, arraign the commit again. The evidence is already stored.

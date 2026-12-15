@@ -23,6 +23,7 @@ python3 -m http.server 8000 -d web
 |---|---|
 | `/` | Uses the live API. If it is unreachable the lights go out and the page says so. It never switches to mock data by itself. It offers a button to an example trial after 10 seconds, or after 25 if a court was connected before. |
 | `/?mock=1` | Invented data from `mock.js`, labelled "Example trial with invented data". The label has a button that mimics a server restart. |
+| `/?mock=1&example=1` | The same, but the first trial starts at once. "Watch an example trial" opens this. |
 | `/?api=http://localhost:9000` | A backend on another local port. Only localhost and 127.0.0.1 are accepted, and that backend needs CORS. |
 
 Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. During a vote the screen then shows a QR code and the address.
