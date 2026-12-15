@@ -6,10 +6,15 @@ raise, because the room has already decided and a GitHub problem must not distur
 
 import os
 import re
+import unicodedata
 
 from pydantic import BaseModel
 
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}")
+
+SHA = re.compile(r"[0-9a-fA-F]{7,64}")
+MAX_PRECEDENTS = 10
+BREAK = "\u200b"  # zero-width space: invisible to a reader, but GitHub no longer sees a link
 
 
 class IssueResult(BaseModel):
@@ -31,3 +36,69 @@ def _blocked(verdict: str, repo: str) -> str | None:
     if not REPO.fullmatch(repo):
         return "The target repository is not in the form owner/name."
     return None
+
+
+def _plain(text: str | None, limit: int) -> str:
+    """Untrusted text as one capped line that cannot notify, link to or close anything."""
+    text = re.sub(r"\s", " ", str(text or ""))
+    text = "".join(c for c in text if unicodedata.category(c)[0] != "C")
+    text = " ".join(re.sub(r"<!--.*?-->", " ", text).split())
+    if len(text) > limit:
+        text = text[: limit - 3].rstrip() + "..."
+    text = re.sub(r"([@#]|\bGH-)", rf"\1{BREAK}", text, flags=re.IGNORECASE)
+    return re.sub(r"(://|(?<=w)ww\.)", rf"{BREAK}\1", text, flags=re.IGNORECASE)
+
+
+def _markdown(text: str | None, limit: int) -> str:
+    """`_plain` text with HTML and Markdown escaped, so it shows up in an issue body as typed."""
+    text = _plain(text, limit).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"([\\`*_\[\]|~$])", r"\\\1", text) or "None recorded."
+
+
+def _marker(case_number: int, commit_sha: str) -> str:
+    """Identifies the case. The commit is part of it because a reset court reuses case numbers."""
+    return f"<!-- commit-court case={case_number} commit={commit_sha[:7].lower()} -->"
+
+
+def _title(case_number: int, commit_sha: str, statute: str) -> str:
+    return f"Commit Court case {case_number}: {commit_sha[:7]} guilty under {_plain(statute, 90)}"
+
+
+def _body(
+    *,
+    case_number: int,
+    commit_sha: str,
+    commit_subject: str,
+    statute: str,
+    holding: str,
+    sentence: str,
+    guilty_votes: int,
+    not_guilty_votes: int,
+    precedents: list[str],
+    checkpoint_id: str | None,
+) -> str:
+    cited = [f"- {_markdown(p, 300)}" for p in precedents[:MAX_PRECEDENTS]] or ["- None recorded."]
+    if len(precedents) > MAX_PRECEDENTS:
+        cited.append(f"- and {len(precedents) - MAX_PRECEDENTS} more")
+    return "\n".join(
+        [
+            "The room found this commit guilty.",
+            "",
+            f"- **Case:** {case_number}",
+            f"- **Commit:** {commit_sha} ({_markdown(commit_subject, 200)})",
+            f"- **Statute:** {_markdown(statute, 200)}",
+            f"- **Vote:** {guilty_votes} guilty to {not_guilty_votes} not guilty",
+            f"- **Entire checkpoint:** {_markdown(checkpoint_id, 100)}",
+            "",
+            f"**Holding:** {_markdown(holding, 1500)}",
+            "",
+            f"**Sentence:** {_markdown(sentence, 1500)}",
+            "",
+            "**Precedents cited:**",
+            "",
+            *cited,
+            "",
+            _marker(case_number, commit_sha),
+            "",
+        ]
+    )
