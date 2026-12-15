@@ -164,6 +164,16 @@ def test_only_plain_ids_reach_a_command(bad, monkeypatch):
             step(commit)
 
 
+def test_a_failed_command_does_not_show_its_error_text(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path))
+    subprocess.run([*GIT, "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".git" / "HEAD").write_text("broken")
+    with pytest.raises(CourtError) as failed:
+        docket.commits()
+    assert str(failed.value) == "git log failed. The server log has the details."
+    assert "fatal:" in caplog.text
+
+
 def test_the_docket_repo_must_be_a_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path / "missing"))
     with pytest.raises(CourtError, match="not a folder"):

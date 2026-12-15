@@ -1,5 +1,6 @@
 """The docket: a repo's commits and their Entire checkpoints. Plain git and entire, no LLM."""
 
+import logging
 import os
 import re
 import subprocess
@@ -18,6 +19,7 @@ LOG_FORMAT = "%H%x00%s%x00%an%x00%aI%x00%(trailers:key=Entire-Checkpoint,valueon
 DIFF_LIMIT = 5000
 PROMPT_LIMIT = 1500
 CUT = "[The court cut "
+log = logging.getLogger("court")
 
 
 class Commit(BaseModel):
@@ -59,7 +61,9 @@ def _run(*args: str) -> str:
     except subprocess.TimeoutExpired:
         raise CourtError(f"{args[0]} did not answer in {TIMEOUT_SECONDS} seconds.") from None
     if done.returncode:
-        raise CourtError(f"{args[0]} {args[1]} failed: {done.stderr.strip()[:200]}")
+        # The raw text can name a local folder, so it goes to the log and not to the room.
+        log.error("%s %s failed: %s", args[0], args[1], done.stderr.strip()[:500])
+        raise CourtError(f"{args[0]} {args[1]} failed. The server log has the details.")
     return done.stdout
 
 
