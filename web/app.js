@@ -387,7 +387,7 @@
     if (t.issue) {
       let url = null;
       try { url = new URL(t.issue.url); } catch (err) { /* no link */ }
-      if (t.issue.opened && url && url.protocol === "https:") {
+      if (url && url.protocol === "https:") { // also when an earlier trial opened it
         const a = el("a", "chip issue", "Open the GitHub issue");
         a.href = url.href;
         a.target = "_blank";
