@@ -19,7 +19,7 @@ STYLE = (
     "about five short sentences, whole sentences with their small words, contractions, "
     "ordinary verbs, no semicolons. Say Statute and its number once, without the title. Never "
     "recite what the rule forbids: everyone has heard it, so talk about it the way a colleague "
-    "would over lunch. The author is always they. Don't greet anyone and don't sum up. Avoid lists of three, one-word "
+    "would over lunch. Say the author first, then they, never he or she. Don't greet anyone and don't sum up. Avoid lists of three, one-word "
     "sentences, rhetorical questions, dashes, 'not X but Y', named emotions and morals. Write "
     "it once, quickly; don't count words or polish. "
 )
@@ -43,8 +43,9 @@ AIMS = {
     "point there is, say it is small, and stop.",
     "defense": "You argue that the commit did not break the rule, or that the charge is "
     "unproven. Do not deny what the evidence shows. You are charming, quick and fond of your "
-    "client, and you fight to the last line. Give away the obvious fact cheerfully in one short "
-    "sentence: what was typed, never that it broke a rule. Then find the strongest honest doubt "
+    "client, and you fight to the last line. Open with one short, breezy sentence that gives "
+    "away what the author did, in ordinary words with no code in it, as if it were a small "
+    "thing between friends. Never say it broke a rule. Then find the strongest honest doubt "
     "the record leaves about whether that fact is the offence charged, and lean on it, with "
     "what the author was up against, disclosed or left alone. Never say the charge is proven, "
     "that the rule covers this, or that a narrow conviction would do. Your last sentence asks "
