@@ -1,0 +1,8 @@
+Change 6, from the director. The owner saw the red bar "The court server is not reachable. Trying again. 2 s" and took it for a fault. It came from the Restart button on the example page. Same folder and branch, one commit per item, no AI co-author lines. Stop by 3:36 PM PT.
+
+1. A short gap is not news. On the big screen and on the phone page, keep showing the last state and say nothing until the server has been silent for 6 seconds. A failed vote is the exception: say at once that it was not counted, and try it again by itself for up to 10 seconds. Voting twice from one phone counts once, so a retry is safe.
+2. After 6 seconds, use a calm notice in the same warm paper style as the panels, not a red alarm, and do not darken the room: "The court is switched off. Its cases are stored on disk." with the seconds. When it comes back: "The court is back. N cases on record." Keep N true, from the state.
+3. On stage we kill the server on purpose, and the room must see it at once. When the presenter key is held on this screen, show the notice after 1.5 seconds instead of 6.
+4. On the example page, the Restart button reads "Try a restart", and the same calm notice appears while it is off.
+5. "Go to the real court" leads back to the example page today. Show that link only when GET /api/state answers on this address.
+Check at 1440x900 and at 390 wide, with the mock and with a stand-in server you stop and start.
