@@ -118,11 +118,16 @@
   }
 
   const KIND = { statute: "Rule", case: "Case", evidence: "Evidence" };
+  // True only for a case this room decided. That link is the one worth a colour.
+  function isRoomCase(c) {
+    if (c.kind !== "case") return false;
+    const label = String(c.label);
+    return roomCases().some((x) => label.includes(caseName(x)) || new RegExp(`\\bcase ${Number(x.number)}\\b`, "i").test(label));
+  }
   function chip(c) {
-    const b = el("button", `chip ${KIND[c.kind] ? c.kind : "evidence"}`);
+    const b = el("button", `chip${isRoomCase(c) ? " ours" : ""}`);
     b.type = "button";
-    b.append(el("b", "", KIND[c.kind] || "Source"), el("span", "", c.label));
-    b.title = c.label;
+    b.append(el("b", "", KIND[c.kind] || "Source"), " ", el("span", "", c.label));
     b.addEventListener("click", (ev) => { ev.stopPropagation(); openQuote(c); });
     return b;
   }
@@ -139,7 +144,7 @@
   // A cited rule or case leaves the shelf; evidence leaves the clerk's desk.
   function fly(c, toX) {
     if (still.matches) return;
-    const card = el("div", `flier ${c.kind}`, c.label);
+    const card = el("div", `flier${isRoomCase(c) ? " ours" : ""}`, c.label);
     stage.appendChild(card);
     const from = c.kind === "evidence" ? [1080, 500] : [1270, 480];
     const anim = card.animate([

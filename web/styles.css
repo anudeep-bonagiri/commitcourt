@@ -2,7 +2,7 @@
    are px. The dialog sits outside the stage and uses rem, which follows. */
 :root {
   --ink: #21150d; --paper: #fff9ec; --dim: #6b5645; --line: #d9c6a5; --dark: #2b1a0f;
-  --guilty: #b3261e; --clear: #17674a; --rule: #8a5a00; --case: #a83c20; --evid: #3f6b2a; --gold: #f2c14e;
+  --guilty: #b3261e; --clear: #17674a; --case: #a83c20; --gold: #f2c14e;
   font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
 }
@@ -76,18 +76,17 @@ nav button:hover { background: #55351d; }
 .line { text-align: left; font-size: 19px; font-weight: 500; line-height: 1.25; padding: 9px 16px; border-radius: 8px; }
 .line b { margin-right: 8px; }
 
-.chips { flex-wrap: nowrap; }
-
-.chips { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; }
-.chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; font-size: 17px; padding: 4px 11px 4px 4px; border: 2px solid; background: #fff; text-align: left; font-weight: 600; text-decoration: none; border-radius: 6px; }
-.chip span { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.chip b { color: #fff; font-size: 15px; padding: 2px 8px; border-radius: 3px; background: var(--dark); }
-.chip.statute b { background: var(--rule); } .chip.case b { background: var(--case); } .chip.evidence b { background: var(--evid); }
-.chip.statute { color: var(--rule); } .chip.case { color: var(--case); } .chip.evidence { color: var(--evid); }
-.chip.issue { color: var(--ink); padding: 6px 12px; }
+.chips { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.chip { border: 0; background: none; padding: 2px 0; font-size: 19px; font-weight: 500; line-height: 1.25; text-align: left; color: var(--ink); text-decoration: none; border-radius: 3px; }
+.chip:hover { background: none; }
+.chip b { font-weight: 700; color: var(--dim); margin-right: 4px; }
+.chip span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.chip:hover span { text-decoration-thickness: 3px; }
+.chip.ours, .chip.ours b { color: var(--case); font-weight: 800; }
+.chip.issue { text-decoration: underline; }
 .none { font-size: 17px; color: var(--dim); }
-.flier { position: absolute; left: 0; top: 0; z-index: 6; width: 180px; padding: 12px 10px; border-radius: 4px; font-size: 15px; font-weight: 800; line-height: 1.2; background: #fff; border: 3px solid var(--rule); border-left-width: 12px; pointer-events: none; }
-.flier.case { border-color: var(--case); } .flier.evidence { border-color: var(--evid); }
+.flier { position: absolute; left: 0; top: 0; z-index: 6; width: 180px; padding: 12px 10px; border-radius: 4px; font-size: 15px; font-weight: 800; line-height: 1.2; background: #fff; border: 3px solid var(--ink); pointer-events: none; }
+.flier.ours { background: var(--case); color: #fff; }
 
 /* ---- ruling ---- */
 #verdict { left: 24px; }
@@ -107,7 +106,7 @@ nav button:hover { background: #55351d; }
 #path { display: none; position: absolute; left: 24px; right: 24px; top: 88px; height: 136px; align-items: stretch; }
 [data-view="precedent"] #path { display: flex; }
 .step { flex: 1 1 0; min-width: 0; background: var(--paper); border: 4px solid var(--ink); border-top-width: 14px; border-radius: 10px; padding: 8px 16px; display: flex; flex-direction: column; gap: 3px; }
-.step.statute { border-color: var(--rule); } .step.case { border-color: var(--case); }
+.step.case { border-color: var(--case); }
 .step small { font-size: 18px; font-weight: 800; color: var(--dim); }
 .step strong { font-size: 25px; line-height: 1.16; overflow-wrap: anywhere; }
 .step em { font-style: normal; font-size: 18px; font-weight: 600; margin-top: auto; }
@@ -186,11 +185,6 @@ dialog textarea { margin-top: .3rem !important; }
 .actions { display: flex; gap: .7rem; }
 blockquote { font-size: 1.7rem; line-height: 1.4; border-left: .5rem solid var(--gold); padding-left: 1.1rem !important; white-space: pre-line; overflow-wrap: anywhere; }
 .long { font-size: 1.45rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
-.full .chip { margin: .8rem .5rem 0 0; font-size: 1.1rem; }
-.full .chip b { font-size: 1rem; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
-.two > * { min-width: 0; }
-.two .long { font-size: 1.25rem; }
 .ask { display: flex; gap: .7rem; }
 [data-kind="graph"] { width: 80rem; }
 canvas { width: 100%; height: 36rem; max-height: 62vh; background: #241810; border-radius: 6px; display: block; }
@@ -247,7 +241,6 @@ canvas { width: 100%; height: 36rem; max-height: 62vh; background: #241810; bord
   .arrow i { animation: grow .5s ease-out; }
   .arrow b { animation: show .5s step-end; }
   .step.wait, .arrow.wait, .arrow.wait * { animation: none; }
-  .chip { transition: transform .25s; } .chip.wait { transform: scale(.7); }
   .spark { animation: twinkle 1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
   .spark:nth-child(2n) { animation-delay: -.5s; }
   .relieved .body, .relieved .arm { transition: transform .6s ease-out; }
