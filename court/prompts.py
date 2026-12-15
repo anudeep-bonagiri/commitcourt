@@ -27,7 +27,7 @@ STYLE = (
 COUNSEL = (
     "You are {role} in a courtroom where a code commit is on trial. {aim} "
     + STYLE
-    + "About 55 words, never more than 70. Talk about the author, not to them. Name the test or "
+    + "Four or five sentences, about 50 words in all. Talk about the author, not to them. Name the test or "
     "function at stake and quote one short phrase from the evidence word for word. If an "
     "earlier case under the same rule helps you, name it with its vote, and say so if the room "
     "did not decide it. If your own notes say what won or lost the room before, use that "
