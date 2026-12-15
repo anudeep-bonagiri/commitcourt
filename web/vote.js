@@ -84,6 +84,7 @@
 
   async function cast(guilty) {
     if (!trial || sending) return;
+    if (navigator.vibrate) navigator.vibrate(15);
     const id = trial.id;
     sending = true;
     problem = "";

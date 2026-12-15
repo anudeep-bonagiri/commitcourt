@@ -2,30 +2,39 @@
 [hidden] { display: none !important; }
 body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #fff9ec; color: #21150d; font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
 main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 18px; display: flex; flex-direction: column; text-align: center; }
-#mock { background: #e6007e; color: #fff; font-weight: 800; text-align: center; padding: 6px; }
+#mock { background: #c4006b; color: #fff; font-weight: 700; text-align: center; padding: 6px; }
 #label { font-weight: 800; color: #6b5645; }
 h1 { font-size: 27px; line-height: 1.2; margin-top: 6px; overflow-wrap: anywhere; }
 #meta { font-size: 16px; color: #6b5645; margin-top: 6px; overflow-wrap: anywhere; }
 #who { flex: 1; display: grid; place-items: center; min-height: 130px; }
 #who svg { width: 180px; overflow: visible; }
-#status { font-size: 20px; font-weight: 700; min-height: 58px; }
+#status { font-size: 20px; font-weight: 600; line-height: 1.3; min-height: 60px; margin-bottom: 14px; display: grid; place-items: center; }
+/* An accepted vote is said on a card in the colour of the choice. */
+main:has(#buttons:not([hidden])) :is(.guilty, .not-guilty) ~ #status:not(.bad) { padding: 12px 16px; border-radius: 18px; background: #fbe3dc; color: #7d1710; }
+main:has(#buttons:not([hidden])) .not-guilty ~ #status:not(.bad) { background: #dcefe3; color: #0f4a34; }
 #status.bad { color: #b3261e; }
-#buttons { display: grid; gap: 14px; padding-bottom: 12px; }
-button { font: inherit; font-size: 32px; font-weight: 800; color: #fff; min-height: 104px; border: 6px solid transparent; border-radius: 14px; touch-action: manipulation; }
+#buttons { display: grid; gap: 18px; padding-bottom: 16px; }
+button { position: relative; font: inherit; font-size: 32px; font-weight: 800; color: #fff; min-height: 116px; border: 0; border-radius: 30px; box-shadow: 0 2px 4px rgba(74, 40, 12, .18), 0 10px 22px rgba(74, 40, 12, .2); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .22s cubic-bezier(.2, .8, .25, 1); }
+button:active { transform: translateY(3px) scale(.96); transition-duration: .06s; }
 #guilty { background: #b3261e; } #not-guilty { background: #17674a; }
-button[aria-pressed="true"] { border-color: #21150d; box-shadow: 0 0 0 5px #f2c14e; }
+button[aria-pressed="true"] { box-shadow: 0 0 0 4px #fff9ec, 0 0 0 9px #f2c14e; }
+button[aria-pressed="true"]::after { content: ""; position: absolute; right: 24px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 50%; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%2321150d' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 21l6 6 12-13'/%3E%3C/svg%3E"); }
 button:focus-visible { outline: 4px solid #1769d2; outline-offset: 6px; }
-button:disabled { opacity: .6; }
 .drop { opacity: 0; }
 .guilty .drop { opacity: 1; }
 .creature g { transform-box: fill-box; transform-origin: 50% 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .creature { animation: idle 3s ease-in-out infinite; }
   .eyes { animation: blink 4.4s linear infinite; }
-  .guilty .creature { animation: shiver .18s linear infinite; }
-  .not-guilty .creature { animation: hop .55s ease-in-out infinite; }
+  .guilty .creature { animation: shiver .5s ease-in-out 3, idle 3s ease-in-out 1.5s infinite; }
+  .not-guilty .creature { animation: hop .6s ease-in-out 3, idle 3s ease-in-out 1.8s infinite; }
+  button[aria-pressed="true"]::after { animation: tick .34s cubic-bezier(.2, .8, .25, 1); }
+  #buttons { animation: up .4s cubic-bezier(.2, .8, .25, 1); }
 }
 @keyframes idle { 50% { transform: translateY(-5px); } }
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
-@keyframes shiver { 50% { transform: translateX(3px); } }
+@keyframes shiver { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes tick { from { opacity: 0; transform: scale(.4); } }
+@keyframes up { from { opacity: 0; transform: translateY(18px); } }
 @keyframes hop { 50% { transform: translateY(-20px); } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
