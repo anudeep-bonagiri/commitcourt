@@ -45,7 +45,24 @@
     });
   }
   function skip() { [...skips].forEach((f) => f()); }
-  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally, .tabs, #foot, .chip")) skip(); });
+  // Space or a click on the stage: first finishes the speech, then moves to the next.
+  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally, .tabs, #foot, .chip, .shelf, a, button")) skip(); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Tab") byMouse = false;
+    if (ev.code !== "Space" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (document.querySelector("dialog[open]") || ev.target.closest("button, a, input, textarea")) return;
+    ev.preventDefault();
+    if (!ev.repeat) skip();
+  });
+  // After a mouse click the button would keep the focus and swallow Space. People
+  // who use the keyboard to move around keep their place.
+  let byMouse = false;
+  document.addEventListener("pointerdown", () => { byMouse = true; });
+  function freeSpace() {
+    const on = document.activeElement;
+    if (byMouse && on && on !== document.body && !on.closest("dialog[open]")) on.blur();
+  }
+  document.addEventListener("click", () => setTimeout(freeSpace));
 
   // ---------- state ----------
   let state = null;
@@ -112,7 +129,7 @@
     const end = () => { skipped = true; };
     skips.add(end);
     const t0 = performance.now();
-    const speed = Math.max(60, text.length / 6); // at most six seconds
+    const speed = Math.max(80, text.length / 4); // at most four seconds
     while (!skipped && g === gen) {
       const n = Math.floor(((performance.now() - t0) / 1000) * speed);
       if (n >= text.length) break;
@@ -241,9 +258,10 @@
     const actor = cast[who.actor];
     actor.classList.add("speaking");
     [...chips.children].forEach((c) => c.classList.add("wait"));
+    let finished = false;
     (async () => {
       for (let i = 0; i < cites.length; i++) {
-        if (g !== gen) return;
+        if (g !== gen || finished) break;
         fly(cites[i], who.x);
         await pause(800);
         chips.children[i].classList.remove("wait");
@@ -251,8 +269,10 @@
       [...chips.children].forEach((c) => c.classList.remove("wait"));
     })();
     await type(words, speech.text, g);
+    finished = true;
+    [...chips.children].forEach((c) => c.classList.remove("wait"));
     actor.classList.remove("speaking");
-    await pause(Math.min(6000, 1500 + speech.text.length * 10)); // time to read before the next speaker
+    await pause(Math.min(4000, 1200 + speech.text.length * 7)); // time to read before the next speaker
   }
 
   // While the room votes the judge gets one short paragraph: whole sentences
@@ -775,7 +795,7 @@
     if (!sheet.open) sheet.showModal();
     $("sheet-body").scrollTop = 0;
   }
-  sheet.addEventListener("close", () => { if (graph) graph.stop(); graph = null; sheetKind = null; });
+  sheet.addEventListener("close", () => { setTimeout(freeSpace); if (graph) graph.stop(); graph = null; sheetKind = null; });
   $("sheet-close").addEventListener("click", () => sheet.close());
   sheet.addEventListener("click", (ev) => { if (ev.target === sheet) sheet.close(); });
 

@@ -7,6 +7,7 @@ Justice Jensen is a parody. The lines are written by AI. Not affiliated with or 
 | Page | For |
 |---|---|
 | `index.html` | The projector: docket, trial, citations, vote, ruling, past cases, memory graph, clerk |
+| `index.html` on a phone | What this is, the current case, the count, and a way to vote |
 | `vote.html` | Phones: the commit, two buttons, your current choice |
 
 ## Open it
@@ -20,8 +21,8 @@ python3 -m http.server 8000 -d web
 
 | URL | What happens |
 |---|---|
-| `/` | Uses the live API. If it is unreachable the lights go out and the page says so. It never switches to mock data. |
-| `/?mock=1` | Invented data from `mock.js`, labelled MOCK on screen. The label has a button that mimics a server restart. |
+| `/` | Uses the live API. If it is unreachable the lights go out and the page says so. It never switches to mock data by itself. It offers a button to an example trial after 10 seconds, or after 25 if a court was connected before. |
+| `/?mock=1` | Invented data from `mock.js`, labelled "Example trial with invented data". The label has a button that mimics a server restart. |
 | `/?api=http://localhost:9000` | A backend on another local port. Only localhost and 127.0.0.1 are accepted, and that backend needs CORS. |
 
 Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. During a vote the screen then shows a QR code and the address.
@@ -45,7 +46,8 @@ The intro plays once per browser tab, when no trial is running. Open a new tab t
 ## What drives what
 
 - **Votes:** one creature stands for each vote in `tally`. Empty seats fill when there are more votes than creatures sitting. If there are more votes than seats, the number is still right.
-- **Panels:** only the current speaker is open, with the whole speech. Click a collapsed line to open that side instead.
+- **Panels:** one speech at a time, with tabs for the prosecution, the defense and the judge. Space, or a click on the panel, finishes the current speech. Press again for the next one. During the vote the judge's panel shows the opening sentences; click "The judge" again for the whole speech.
+- **Verdict:** closing the vote stops every speech. The new case stays off the shelf, the lists, the graph and phones until the gavel lands.
 - **Citations:** each `citation` opens its `quote`. Only a citation of one of this room's own cases is coloured.
 - **Ruling by precedent:** shown when `decided_by` is `precedent`. The cards come from `trial.path`, the time from `trial.seconds`, and the earlier vote from the case listed in `ruling.cites`. If `seconds` is null, no time is shown.
 - **Restart:** noticed when `started_at` changes. The count of cases still on record comes from the new server's answer.
