@@ -68,7 +68,7 @@ For three cases we could've pasted the old verdicts into the prompt. But whether
 
 ### What's next for Commit Court
 
-It doesn't block a merge or comment on a pull request. The MCP server can't read while the court's own server is running, because the store takes one process at a time. A large commit is judged on its first 5,000 characters. And we haven't measured time saved with a real team, so we won't give a number.
+It doesn't block a merge or comment on a pull request. The MCP server can't read while the court's own server is running, because the store takes one process at a time. A large commit is judged on its first 5,000 characters.
 
 ## Built with
 
