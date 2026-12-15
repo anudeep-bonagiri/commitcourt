@@ -1,0 +1,14 @@
+Change 5, from the product owner: "make the UI/UX smoother and better, it's a little blocky." Your last round was right; this one is about finish. Same folder and branch, one commit per item, no AI co-author lines. Another session is rewriting the words in web/app.js, web/index.html, web/vote.html and web/vote.js, so leave the wording alone and keep line changes in those files small. Do not touch web/graph.js. Target 3:30 PM PT, and stop at 3:38 whatever is left.
+
+Keep: the illustrated courtroom, the cast, the colours, Justice Jensen, the layout you just built. It should look like the same room drawn by a better animator.
+
+1. CHARACTERS. Round them: body corners about 14 on the 96-wide grid, rounded arms and feet, a slight taper, eyes as soft rounded shapes. One soft highlight from the window side, one darker tone underneath, and a soft oval shadow on the floor so they stand in the room instead of on top of it. They must still be recognisable as the same creatures. Give everyone a real idle: a small breath that stretches and settles, a blink, a glance at whoever is speaking. Movements ease in and out and overlap a little; nothing starts or stops dead.
+2. PANELS. Remove the thick black outlines. Warm paper, radius 18, a soft layered shadow tinted brown, more room inside, one clear size for speech and one for everything else. The speech tail becomes a curve. Tabs get an underline that slides. Buttons are fully rounded with a gentle press.
+3. THE ROOM. Soften it with light: daylight falling from the windows across the wall and floor, a light falloff toward the back row, rounded edges on the bench, the desks and the rails. Keep it calm: no new objects.
+4. CHANGES OF STATE. Every change of state is one short, continuous movement of 250 to 450 ms with an ease-out curve: panels rise and fade in and hand over to each other, the vote count rolls, the bars of the vote grow, a case slides onto the shelf, a sheet comes up from the bottom. When somebody speaks, the room leans in very slightly toward them (a scale of 1.02 to 1.03 and a small pan) and settles back. The gavel is the one hard hit: short wind-up, impact, a small shake, dust.
+5. THE VOTE BOARD. The same softness; the two sides as rounded blocks whose widths follow the share of votes, and the QR code on clean white with room around it.
+6. THE PHONE PAGE. Two large, rounded, thumb-sized buttons, a press you can feel, and a clear confirmation.
+
+Only animate transform and opacity. No animated blur or filter. 55 frames a second or better at 1440x900 while a speech is playing; measure it and report the number. prefers-reduced-motion still shows every state with no movement. Text contrast at least 4.5 to 1.
+
+Look at it before you finish: screenshots at 1440x900 and 1280x720 of the opening, a speech, the vote, the verdict, a ruling by precedent and the docket, plus the phone page at 390 wide. Fix what looks unfinished.
