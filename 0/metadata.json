@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y0TMYQS0S1623Q3TD7DZGW",
+  "session_id": "d94e8634-2f4c-4b44-8be3-9da3a0c92c21",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:33:00.86522Z",
+  "branch": "model",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "court/budget.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "2ac3adf4ae10",
+  "checkpoint_transcript_start": 123,
+  "transcript_lines_at_start": 123,
+  "compact_transcript_start": 15,
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 34554,
+    "cache_read_tokens": 533953,
+    "output_tokens": 17770,
+    "api_call_count": 7
+  },
+  "session_token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 86556,
+    "cache_read_tokens": 834157,
+    "output_tokens": 26819,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 10,
+      "credentialed_uri": 0,
+      "entropy": 1,
+      "key_context": 0,
+      "pii": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    },
+    "pii": {
+      "EMAIL": 8,
+      "IP": 0,
+      "PHONE": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}

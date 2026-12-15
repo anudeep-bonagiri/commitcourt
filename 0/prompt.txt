@@ -1,0 +1,16 @@
+Round 2, from the director, at the product owner's request: the prosecution argues on Grok through AIsa, and everybody else stays on the configured OpenAI model. First run `git rebase main` so you have the merged work. For this round you own court/model.py, the price lookup in court/budget.py, the two call sites in court/sdk.py where counsel speaks, and the tests for these.
+
+Facts read from AIsa's docs today: OpenAI-compatible, base address https://api.aisa.one/v1, bearer key. Models: grok-4.20-0309-non-reasoning and grok-4.3, both 1.25 dollars per million tokens in and 2.50 out. Whether response_format json_object is supported is not stated, so test it.
+
+1. Settings: AISA_API_KEY (in the COURT_ENV_FILE, never printed), COURT_PROSECUTION_MODEL with the non-reasoning model as the default. No key means no change at all from today.
+2. model.structured takes an optional role. The prosecution's opening goes to AIsa. If that call fails, times out after 12 seconds, or its answer does not pass the checks twice, use the default model and carry on: a trial never fails because of AIsa.
+3. The spending limits must count it. The budget refuses a model whose price it does not know, so give it these prices for these two models.
+4. Record which model really wrote each opening, and return it with the argument as `model` ("grok-4.20-0309-non-reasoning via AIsa"), including when the fallback was used. It must be the truth every time. Add the field to docs/api-contract.md.
+5. Stub tests: with a key, without one, AIsa down, AIsa returning nonsense, and the budget counting it. Then 3 real trials, with the seconds for the Grok call.
+Only the opening text goes to AIsa: sample commits, the rules and past sample cases. Nothing else.
+One commit per change. Report real output lines.
+
+Measured by the director at 3:20 PM: the key is valid and both Grok models are listed, but every call answers 402 with code recharge_required until the owner tops up the account. So a 402 must go straight to the default model, without a wait or a second try, and after a 402 the court should not ask AIsa again for 2 minutes. Build and test it with a stub now. Check the real key once near the end: if it still answers 402, say so and skip the 3 real Grok trials. Never describe Grok as in use unless a real answer came back.
+Stop by 3:40 PM PT.
+
+Changed by the owner at 3:30 PM, and this overrides anything above: AIsa is an option in the code, and it is OFF unless COURT_PROSECUTION_MODEL is set to one of the two Grok models. The key alone turns nothing on. The live court runs on OpenAI for everybody today. README: two sentences at most saying the prosecution can run on another model through AIsa, how to switch it on, and that the demo runs on OpenAI. Nothing in the app or the documents may suggest that Grok or AIsa wrote a line it did not write. Skip the 3 real Grok trials. Run 1 real trial with the option off to show that nothing changed.
