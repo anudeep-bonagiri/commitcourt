@@ -229,6 +229,13 @@ def signing_key() -> bytes:
 # --- Prices --------------------------------------------------------------------------
 
 
+# Dollars per million tokens in and out, from AIsa's price list on December 15, 2026.
+AISA_PRICES = {
+    "grok-4.20-0309-non-reasoning": (1.25, 2.50),
+    "grok-4.3": (1.25, 2.50),
+}
+
+
 @dataclass(frozen=True)
 class Price:
     table: dict[str, Any]
@@ -249,18 +256,24 @@ class Price:
         return rate
 
 
+def _per_million(dollars_in: float, dollars_out: float) -> Price:
+    return Price(
+        {"input_cost_per_token": dollars_in / 1e6, "output_cost_per_token": dollars_out / 1e6}
+    )
+
+
 def price_of(model: str, embedding: bool = False) -> Price:
     import litellm
 
+    if listed := AISA_PRICES.get(model.removeprefix("openai/")):
+        return _per_million(*listed)
     for name in (model, model.removeprefix("openai/"), f"openai/{model}"):
         table = litellm.model_cost.get(name) or {}
         if table.get("input_cost_per_token") and (embedding or table.get("output_cost_per_token")):
             return Price(table)
     dollars_in, dollars_out = number("COURT_PRICE_IN", 0), number("COURT_PRICE_OUT", 0)
-    if dollars_in and dollars_out:  # per million tokens
-        return Price({
-            "input_cost_per_token": dollars_in / 1e6, "output_cost_per_token": dollars_out / 1e6
-        })  # fmt: skip
+    if dollars_in and dollars_out:
+        return _per_million(dollars_in, dollars_out)
     raise UnknownPrice(
         "The price of the model is unknown, so the court will not call it. "
         "Set COURT_PRICE_IN and COURT_PRICE_OUT."
