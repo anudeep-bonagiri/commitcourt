@@ -107,3 +107,24 @@ def test_a_vote_nobody_cast_cannot_be_closed(room):
     assert room.trial().phase == "voting"
     room.vote(uuid4(), False)
     assert room.close().phase == "ruling"
+
+
+def test_a_slow_issue_lands_on_its_own_trial(room, monkeypatch):
+    gate, kept = threading.Event(), []
+
+    def slow(finished):
+        gate.wait()
+        return Issue(opened=True, url="https://github.test/1", reason=finished.id)
+
+    monkeypatch.setattr(trial, "carry_out_sentence", slow)
+    monkeypatch.setattr(cases, "record_issue", lambda number, issue: kept.append((number, issue)))
+    convict(room)
+    until(lambda: room.trial().phase == "closed")
+    first = room.trial()
+    to_vote(room)
+    gate.set()
+    until(lambda: kept)
+    time.sleep(0.05)
+    assert [(number, issue.reason) for number, issue in kept] == [(first.ruling.number, first.id)]
+    second = room.trial()
+    assert second.id != first.id and (second.phase, second.issue) == ("voting", None)
