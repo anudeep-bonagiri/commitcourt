@@ -70,6 +70,7 @@ def test_a_recall_timeout_after_the_vote_does_not_lose_the_verdict(room, monkeyp
     until(lambda: room.trial().phase in trial.DONE)
     assert room.trial().phase == "closed", room.trial().error
     assert room.trial().ruling.verdict == "GUILTY"
+    assert room.trial().ruling.sentence == "No sentence was written."
 
 
 def test_no_new_trial_while_a_verdict_from_before_the_restart_is_entered(room, monkeypatch):

@@ -195,10 +195,9 @@ class Courtroom:
         except CourtError:
             # The room has spoken and the vote is closed. Its verdict is entered even when
             # the model or a recall fails and no one can phrase it.
-            found = "broke" if verdict == "GUILTY" else "did not break"
             holding = sdk.Holding(
-                holding=f"The room found that this commit {found} {charged.statute}.",
-                sentence="Fix the commit." if verdict == "GUILTY" else "None.",
+                holding="No holding was written.",
+                sentence="No sentence was written." if verdict == "GUILTY" else "None.",
             )
         case = self._new_case(charged, verdict, tally, holding, cites=[])
         self._set(decided_by="room")
