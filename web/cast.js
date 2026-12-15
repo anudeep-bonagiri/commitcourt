@@ -29,11 +29,11 @@
     };
     grad("linearGradient", "lit", { x1: 0.1, y1: 0, x2: 0.5, y2: 1 }, [[0, "#fff", 0.42], [0.4, "#fff", 0], [0.58, "#2a1200", 0], [1, "#2a1200", 0.3]]);
     grad("radialGradient", "floor-shadow", {}, [[0, "#3a1d08", 0.5], [0.55, "#3a1d08", 0.28], [1, "#3a1d08", 0]]);
-    grad("linearGradient", "ray", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff1cf", 0.34], [1, "#fff1cf", 0]]);
-    grad("linearGradient", "pool", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff3d6", 0.5], [1, "#fff3d6", 0.12]]);
+    grad("linearGradient", "ray", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff1cf", 0.2], [1, "#fff1cf", 0]]);
+    grad("linearGradient", "pool", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff0c8", 0.3], [1, "#fff0c8", 0.1]]);
     grad("linearGradient", "dusk", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#1d0d04", 0], [1, "#1d0d04", 0.5]]);
     grad("linearGradient", "wall-top", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#1d0d04", 0.26], [1, "#1d0d04", 0]]);
-    grad("linearGradient", "sheen", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff", 0.16], [0.5, "#fff", 0], [1, "#1d0d04", 0.2]]);
+    grad("linearGradient", "sheen", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#ffd9a0", 0.12], [0.5, "#ffd9a0", 0], [1, "#2a1000", 0.2]]);
   }
 
   // One creature on a 96 x 84 grid: a soft, slightly tapered body, two stubby arms,
@@ -189,10 +189,18 @@
     return s;
   }
 
+  // A rounded top board with a thin catch of light along its edge.
+  function board(p, x, y, w, h) {
+    rect(p, x, y, w, h, WOOD.benchTop, h / 2);
+    rect(p, x + h / 2, y + 2, w - h, 2, "#fff", 1).setAttribute("opacity", 0.2);
+  }
+  const shade = (p, cx, cy, rx, ry) => svg("ellipse", { cx, cy, rx, ry, fill: "url(#floor-shadow)" }, p);
+
   function panelled(p, x, y, w, h, n, fill, inner) {
-    rect(p, x, y, w, h, fill);
+    rect(p, x, y, w, h, fill, 8);
     const step = w / n;
-    for (let i = 0; i < n; i++) rect(p, x + i * step + 9, y + 12, step - 18, h - 24, inner, 2);
+    for (let i = 0; i < n; i++) rect(p, x + i * step + 9, y + 13, step - 18, h - 25, inner, 7);
+    rect(p, x, y, w, h, "url(#sheen)", 8);
   }
 
   function scales(p, cx, cy, color) {
@@ -206,7 +214,6 @@
   // A tall window on the bay: the bridge, fog in front of it, one empty car.
   function bayWindow(p, x, y, side) {
     const w = 162, h = 206;
-    rect(p, x - 6, y - 6, w + 12, h + 12, WOOD.trim, 3);
     const v = svg("svg", { x, y, width: w, height: h, viewBox: `${side * w} 0 ${w} ${h}` }, p);
     rect(v, 0, 0, w * 2, h, "#b9d3dc");
     svg("path", { d: "M0 128Q60 92 120 120T240 108T324 124V206H0z", fill: "#8fb0a4" }, v);
@@ -231,6 +238,20 @@
       svg("ellipse", { cx: fx, cy: fy, rx: r * 1.7, ry: r * 0.8, fill: "#eef3f3", opacity: 0.9 }, fog);
     rect(p, x + w / 2 - 3, y, 6, h, WOOD.trim);
     rect(p, x, y + 92, w, 6, WOOD.trim);
+    svg("rect", { x: x - 2, y: y - 2, width: w + 4, height: h + 4, rx: 12, fill: "none", stroke: WOOD.trim, "stroke-width": 11 }, p);
+  }
+
+  // Daylight from the two windows: a pale shaft down the wall and the window's
+  // four panes, stretched, on the floor.
+  function daylight(p) {
+    for (const [x, lean] of [[304, 1], [984, -1]]) {
+      const l = x + 4, r = x + 158, s = 92 * lean;
+      svg("path", { d: `M${l} 312H${r}L${r + s} 472H${l + s}Z`, fill: "url(#ray)" }, p);
+      for (const [a, b] of [[0, 0.46], [0.54, 1]]) for (const [t, u] of [[0, 0.44], [0.54, 1]]) {
+        const at = (f, d) => `${(l + s + (r - l) * f + d * (s * 1.5 + (f - 0.5) * 70)).toFixed(0)} ${(490 + d * 118).toFixed(0)}`;
+        svg("path", { d: `M${at(a, t)}L${at(b, t)}L${at(b, u)}L${at(a, u)}Z`, fill: "url(#pool)", stroke: "#fff0c8", "stroke-opacity": 0.07, "stroke-width": 12, "stroke-linejoin": "round" }, p);
+      }
+    }
   }
 
   function place(stage, node, x, y, w, cls) {
@@ -273,21 +294,22 @@
     rect(back, X, -200, W, 672, WOOD.wall);
     for (let i = -4; i < 10; i++) {
       const x = 40 + i * 230 - (i > 2 ? 10 : 0);
-      rect(back, x + 34, 104, 162, 206, WOOD.panelEdge, 2);
-      rect(back, x + 40, 110, 150, 194, WOOD.panel, 2);
-      rect(back, x + 34, 330, 162, 116, WOOD.panelEdge, 2);
-      rect(back, x + 40, 336, 150, 104, WOOD.panel, 2);
+      rect(back, x + 34, 104, 162, 206, WOOD.panelEdge, 12);
+      rect(back, x + 40, 111, 150, 194, WOOD.panel, 8);
+      rect(back, x + 34, 330, 162, 116, WOOD.panelEdge, 12);
+      rect(back, x + 40, 337, 150, 104, WOOD.panel, 8);
       rect(back, x - 18, 88, 36, 384, WOOD.pilaster);
       rect(back, x - 6, 112, 3, 330, WOOD.panel);
       rect(back, x + 4, 112, 3, 330, WOOD.panel);
-      rect(back, x - 26, 88, 52, 14, WOOD.trim);
-      rect(back, x - 26, 452, 52, 20, WOOD.trim);
+      rect(back, x - 26, 88, 52, 14, WOOD.trim, 6);
+      rect(back, x - 26, 452, 52, 20, WOOD.trim, 6);
     }
     rect(back, X, 72, W, 18, WOOD.trim);
     rect(back, X, 460, W, 12, WOOD.trim);
+    rect(back, X, 90, W, 130, "url(#wall-top)");
     for (const [x, side] of [[304, 0], [984, 1]]) bayWindow(back, x, 104, side);
     rect(back, 590, 90, 260, 370, WOOD.pilaster);
-    rect(back, 602, 96, 236, 364, WOOD.panel);
+    rect(back, 602, 98, 236, 364, WOOD.panel, 10);
     svg("circle", { cx: 720, cy: 176, r: 76, fill: WOOD.trim }, back);
     svg("circle", { cx: 720, cy: 176, r: 70, fill: WOOD.brass }, back);
     svg("circle", { cx: 720, cy: 176, r: 60, fill: "#70451f" }, back);
@@ -297,11 +319,15 @@
     svg("path", { d: "M610 472H830L900 700H540z", fill: "#8d3b34" }, back);
     svg("path", { d: "M622 472H818L884 700H556z", fill: "#9d473d" }, back);
 
+    daylight(back);
+    rect(back, X, 472, W, 10, "#3a1d08").setAttribute("opacity", 0.12);
+    for (const [cx, cy, rx, ry] of [[720, 486, 260, 16], [60, 621, 310, 13], [1145, 621, 96, 11], [720, 628, 128, 12], [1330, 625, 130, 11]]) shade(back, cx, cy, rx, ry);
+
     const judge = place(stage, Court.justice(), 610, 180, 220, "judge");
     const bench = layer(stage, 510, 366, 420, 120, "bench");
-    rect(bench, 516, 470, 408, 14, WOOD.trim);
+    rect(bench, 516, 470, 408, 14, WOOD.trim, 6);
     panelled(bench, 540, 378, 360, 94, 4, WOOD.bench, WOOD.benchPanel);
-    rect(bench, 526, 366, 388, 15, WOOD.benchTop);
+    board(bench, 526, 366, 388, 15);
 
     // The gavel: a graphics card, two fans and a glowing edge.
     const cardArt = svg("svg", { viewBox: "0 0 84 48", "aria-hidden": "true" });
@@ -320,32 +346,32 @@
       place(stage, Court.creature("juror", c), x, 470, 66, "juror"));
     const jury = layer(stage, -220, 512, 530, 112, "jury");
     panelled(jury, -220, 520, 522, 100, 8, WOOD.bench, WOOD.benchPanel);
-    rect(jury, -220, 512, 530, 13, WOOD.benchTop);
+    board(jury, -220, 512, 530, 13);
 
     const clerk = place(stage, Court.creature("clerk", "#c9b6e4"), 1104, 470, 82, "clerk");
     const desk = layer(stage, 1072, 528, 146, 94, "desk");
     panelled(desk, 1080, 538, 130, 82, 2, WOOD.bench, WOOD.benchPanel);
-    rect(desk, 1072, 528, 146, 12, WOOD.benchTop);
-    rect(desk, 1150, 520, 40, 9, "#fff8ea");
+    board(desk, 1072, 528, 146, 12);
+    rect(desk, 1150, 521, 40, 8, "#fff8ea", 2);
 
     stage.appendChild(shelf);
 
     const defendant = place(stage, Court.creature("defendant", "#ec7d5d"), 658, 484, 124, "defendant");
     const dock = layer(stage, 628, 562, 184, 66, "dock");
     panelled(dock, 636, 572, 168, 54, 3, WOOD.rail, WOOD.benchPanel);
-    rect(dock, 628, 562, 184, 12, WOOD.benchTop);
+    board(dock, 628, 562, 184, 12);
 
     const prosecution = place(stage, Court.creature("prosecutor", "#f5f2ec"), 356, 494, 138, "counsel prosecution");
     const defense = place(stage, Court.creature("defense", "#17a583"), 914, 494, 138, "counsel defense");
 
     const rail = layer(stage, X, 626, W, 56, "rail");
-    for (let x = X; x < X + W; x += 26) if (x < 636 || x > 792) rect(rail, x, 636, 8, 44, WOOD.rail);
-    rect(rail, X, 628, 480 + 640, 11, WOOD.benchTop);
-    rect(rail, 800, 628, 1120, 11, WOOD.benchTop);
-    for (const x of [632, 796]) rect(rail, x, 626, 12, 56, WOOD.trim);
+    for (let x = X; x < X + W; x += 26) if (x < 636 || x > 792) rect(rail, x, 634, 8, 46, WOOD.rail, 4);
+    board(rail, X, 628, 480 + 640, 11);
+    board(rail, 800, 628, 1120, 11);
+    for (const x of [632, 796]) rect(rail, x, 624, 12, 58, WOOD.trim, 6);
     for (const x of [648, 722]) {
-      rect(rail, x, 634, 70, 40, WOOD.rail, 3);
-      rect(rail, x + 8, 641, 54, 26, WOOD.benchPanel, 2);
+      rect(rail, x, 634, 70, 40, WOOD.rail, 10);
+      rect(rail, x + 8, 641, 54, 26, WOOD.benchPanel, 6);
     }
 
     // Three rows of pews. Row by row, so each pew hides the laps of its own row.
@@ -380,10 +406,14 @@
       }
       const pew = layer(stage, X, top, W, r === 2 ? 240 : 72, "pew");
       rect(pew, X, top + 6, W, 240, WOOD.pew);
-      rect(pew, X, top, W, 11, WOOD.pewTop);
-      for (let x = X; x < X + W; x += 164) rect(pew, x, top + 22, 148, 36, "#331d0f", 2);
+      rect(pew, X, top, W, 12, WOOD.pewTop);
+      rect(pew, X, top + 1.5, W, 2, "#fff").setAttribute("opacity", 0.1);
+      for (let x = X; x < X + W; x += 164) rect(pew, x, top + 23, 148, 36, "#331d0f", 9);
       if (r > 0) rect(pew, 690, top, 70, 240, "#8d3b34");
     }
+    // The light falls off toward the back row, nearest to us.
+    rect(layer(stage, X, 690, W, 410, "dusk"), X, 690, W, 410, "url(#dusk)");
+
     // A fixed scatter, so votes pop up all over the room. Taken seats go first.
     const order = seats.map((s, i) => [((i * 29) % 97) + (s.classList.contains("spare") ? 100 : 0), s])
       .sort((a, b) => a[0] - b[0]).map((p) => p[1]);
