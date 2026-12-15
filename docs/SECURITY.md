@@ -20,7 +20,7 @@ None of the seven critical and high findings has a fixed release, so no pin was 
 
 | Package | Findings | Can our code reach it? |
 |---|---|---|
-| orjson 3.13.0 | 2 critical, 1 high: memory errors when writing JSON, mixed-up keys when reading it | Cognee needs it through dlt, and it is loaded. We counted its calls during our tests and have seen none so far. The run is still going. |
+| orjson 3.13.0 | 2 critical, 1 high: memory errors when writing JSON, mixed-up keys when reading it | Cognee needs it through dlt, and it is loaded. During the full test run we counted its calls and saw none. The count covers the 75 processes that ended normally. |
 | litellm 1.113.5 | 3 high: sign-in and team rights | No. All three are in litellm's proxy server. We call the library, and the proxy module is not loaded. |
 | httpx 0.29.0 | 1 high: a small compressed answer can fill the memory | Only from a server the court itself calls, such as the model provider. The fix is in their repository but not released. |
 
@@ -37,7 +37,7 @@ One medium finding has a fix: gunicorn 27.0.0. Cognee 1.6.13 requires a version 
 
 ## Review by hand: what Snyk did not find
 
-We read the guard, the budget and the Vercel function as an attacker would, and tried numbers 1 to 6 against the real code with a stub court or a throwaway repository. Number 7 comes from reading the code. No model was called. All seven are **open** until the owners of the files merge a fix.
+We read the guard, the budget and the Vercel function as an attacker would, and tried numbers 1 to 6 against the real code with a stub court or a throwaway repository. Number 7 comes from reading the code. No model was called. All seven are **open** until the suggested changes are merged. With the changes in a separate copy, the attacks in 1 to 6 no longer worked and the copy's test suite passed (120 tests).
 
 | # | Risk | What we saw | Suggested change |
 |---|---|---|---|
