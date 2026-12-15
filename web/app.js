@@ -585,6 +585,7 @@
     show.id = id;
     queue = Promise.resolve();
     $("relief").hidden = true;
+    if (id && $("notice").className === "good") $("notice").hidden = true; // do not cover the new trial
     for (const a of Object.values(cast)) if (a.classList) a.classList.remove("speaking", "relieved", "searching");
     for (const i of ["pros", "def", "judge", "brief", "holding", "verdict", "path"]) {
       $(i).replaceChildren();
