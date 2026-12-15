@@ -8,6 +8,36 @@ Built by Anudeep Bonagiri and Shrithik ([shrithik2007](https://github.com/shrith
 
 Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone.
 
+![The court after a ruling by precedent: the new commit, the rule it broke, and the case this room decided earlier](docs/images/ruling-by-precedent.jpg)
+
+## The problem
+
+AI agents write more commits than a team can read closely. When a team does settle something, like "we don't skip failing tests", the decision stays in one old review. The next reviewer starts the same argument again.
+
+Searching for words doesn't fix that. In our sample repo, one agent skipped a test and another marked one as expected to fail. The words are different, but it's the same bad habit. So the court finds the rule by meaning, and then follows an exact link to the case the room decided.
+
+| The same second commit | What happened | Runs |
+|---|---|---|
+| Memory switched off | No evidence, no rule, no ruling | 3 of 3 |
+| Memory on, after one verdict from the room | Guilty in 7.5 to 13 seconds, no new vote, citing the room's case | 3 of 3 |
+
+Those are our three recorded rehearsals. Every run is in [docs/measurements.md](docs/measurements.md).
+
+## For judges
+
+| What to check | Where |
+|---|---|
+| Try it | https://commit-court.vercel.app, and `/vote.html` on a phone |
+| Decision checkpoint on Entire | `01M9XX81DC00DHPSRD626BM9GR`, explained under [Built with Entire](#built-with-entire) |
+| Two sources in memory | `data/court_rules.md` and `data/case_law.md` |
+| Memory is recalled live, and the app stops without it | `court/memory.py`, `tests/test_cognee_off.py` |
+| Memory survives a restart | `tests/test_persistence.py`, `tests/test_kill.py` |
+| A model can't invent a precedent | `court/precedent.py`, `tests/test_precedent.py` |
+| A guilty verdict opens a GitHub issue | `court/actions.py`, and this repo's issues |
+| Agents can ask the court before they commit | [docs/MCP.md](docs/MCP.md) |
+| Security, scanned with Snyk | [docs/SECURITY.md](docs/SECURITY.md). Run it again with `make scan` |
+| Everything else, bonus criteria included | [docs/SUBMISSION.md](docs/SUBMISSION.md) |
+
 ## What happens in a trial
 
 1. **Evidence.** The court reads the commit's diff and its Entire checkpoint, which holds the prompt the author gave the coding agent. Both go into Cognee.
@@ -29,6 +59,10 @@ Everything is in one Cognee dataset, `court`, stored on disk. There are two samp
 | recall | Lawyers and judge get the rules, evidence and past cases they may cite | No trial. The court stops with "memory returned no evidence" |
 | improve | An appeal, which is one request with a reason and not a new vote, rates a case badly, lowers its weight and marks it overruled | The appeal fails and the case stays in force |
 | forget | A case is expunged, with its appeal and both lawyers' notes on it | A case nobody wants keeps deciding later commits |
+
+![The memory map: each item sits near others with a similar meaning, and the path the judge followed is lit](docs/images/memory-map.jpg)
+
+The map places every remembered item by its meaning. Solid links are facts in the graph, and only those can convict. The fainter lines join items that are close in meaning and show what is related.
 
 Some details, for people who know Cognee:
 
