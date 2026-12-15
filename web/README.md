@@ -24,7 +24,9 @@ python3 -m http.server 8000 -d web
 | `/?mock=1` | Invented data from `mock.js`, labelled MOCK on screen. The label has a button that mimics a server restart. |
 | `/?api=http://localhost:9000` | A backend on another local port. Only localhost and 127.0.0.1 are accepted, and that backend needs CORS. |
 
-Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. The screen then shows the address to vote at.
+Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. During a vote the screen then shows a QR code and the address.
+
+**Presenter key.** Arraign, close, appeal and expunge send an `X-Court-Key` header. Click "Presenter" at the bottom right and enter the key. It stays in `sessionStorage` for that tab. Without a key those controls are hidden. A 401 or 403 on one of those calls forgets the key and asks again. Mock mode needs no key.
 
 The intro plays once per browser tab, when no trial is running. Open a new tab to see it again. Its 40 commits are part of the story, not a measurement.
 
@@ -35,14 +37,16 @@ The intro plays once per browser tab, when no trial is running. Open a new tab t
 | `api.js` | Calls the API, turns failures into plain messages, loads mock mode only when asked |
 | `cast.js` | The room and the creatures, as SVG |
 | `app.js` | Polls `/api/state` every 2 seconds and turns changes into stage action |
+| `qr.js` | Draws the QR code for `vote.html`, our own encoder |
 | `graph.js` | The memory graph on a canvas |
 | `vote.js`, `vote.css` | The phone page |
 | `mock.js` | The mock backend, and the only file with invented cases |
 
 ## What drives what
 
-- **Votes:** one creature stands for each vote in `tally`. If there are more votes than seats, the number is still right.
-- **Citations:** each `citation` becomes a chip that opens its `quote`. On the stage each panel shows up to three, cases and rules first. "Read in full" shows all of them.
+- **Votes:** one creature stands for each vote in `tally`. Empty seats fill when there are more votes than creatures sitting. If there are more votes than seats, the number is still right.
+- **Panels:** only the current speaker is open, with the whole speech. Click a collapsed line to open that side instead.
+- **Citations:** each `citation` opens its `quote`. Only a citation of one of this room's own cases is coloured.
 - **Ruling by precedent:** shown when `decided_by` is `precedent`. The cards come from `trial.path`, the time from `trial.seconds`, and the earlier vote from the case listed in `ruling.cites`. If `seconds` is null, no time is shown.
 - **Restart:** noticed when `started_at` changes. The count of cases still on record comes from the new server's answer.
 - **Graph:** lights `highlight`, the `node_id` of each citation in the trial, and `trial.path`. Those ids must match the ids in `nodes`.

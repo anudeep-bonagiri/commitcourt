@@ -424,7 +424,7 @@
     const note = $("note");
     if (view === "idle") note.replaceChildren(...idleNote());
     if (view === "failed") {
-      note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error || "The server gave no reason."), docketButton("Open the docket"));
+      note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error ? Court.sentence(t.error) : "The server gave no reason."), docketButton("Open the docket"));
     }
     if (view === "wait") {
       const key = `${t.id}.${t.phase}`;

@@ -35,12 +35,25 @@
   }
   const base = resolveBase();
 
+  Court.sentence = (t) => {
+    const s = String(t).trim();
+    return s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".");
+  };
+  const PLAIN = {
+    402: "The court has used up its budget for now.",
+    429: "Too many requests. Wait a moment and try again.",
+    503: "The court is not ready yet. Try again in a moment.",
+  };
   // FastAPI sends a string for its own errors and a list for validation errors.
   function detailOf(body, status) {
     const d = body && body.detail;
-    if (typeof d === "string" && d) return d;
-    if (Array.isArray(d)) return d.map((e) => (e && e.msg) || "Invalid input").join(". ");
-    return `The court answered with error ${status}.`;
+    let text = "";
+    if (typeof d === "string") text = d;
+    else if (Array.isArray(d)) text = d.map((e) => (e && e.msg) || "Invalid input").join(". ");
+    else if (d && typeof d === "object") text = d.message || d.msg || "";
+    text = String(text).trim();
+    if (!text) return PLAIN[status] || `The court answered with error ${status}.`;
+    return Court.sentence(text);
   }
 
   // The presenter key lives in this tab only. It goes out as a header on the four
@@ -75,6 +88,7 @@
         data = await res.json();
       } catch (err) {
         if (ctl.signal.aborted) throw err;
+        if (PLAIN[res.status]) throw new ApiError(PLAIN[res.status]);
         throw new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true);
       }
       if (PRESENTER.has(path) && (res.status === 401 || res.status === 403)) {
