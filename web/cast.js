@@ -75,14 +75,11 @@
     }
     fill(BODY, "url(#lit)");
 
-    if (kind === "prosecutor") {
-      svg("circle", { cx: 48, cy: 46, r: 6.5, fill: "none", stroke: "#fff", "stroke-width": 2.6 }, body);
-      line(body, "M41.5 53 L54.5 39", "#fff", 2.6);
-    }
-    if (kind === "defense") {
-      // A six-sided knot: one hooked strand, turned six times.
-      for (let turn = 0; turn < 360; turn += 60)
-        line(body, "M-2.7 1.5V-4.6L2.2-7.4A3.2 3.2 0 0 1 6.6-3.4", "#fff", 1.6).setAttribute("transform", `translate(48 46) rotate(${turn}) scale(.92)`);
+    // Counsel wear a barrister's bands: two plain white tabs under the collar.
+    if (kind === "prosecutor" || kind === "defense") {
+      rect(body, 39.5, 34.5, 17, 4.5, "#fff", 2.2);
+      fill("M42.2 37H47.4L46.6 50.2Q46.5 51.4 45.3 51.3L40.3 50.7Q39.1 50.5 39.3 49.3Z", "#fff");
+      fill("M53.8 37H48.6L49.4 50.2Q49.5 51.4 50.7 51.3L55.7 50.7Q56.9 50.5 56.7 49.3Z", "#fff");
     }
     if (kind === "clerk") {
       rect(body, 27, 0, 42, 12, "#33423a", 6);
