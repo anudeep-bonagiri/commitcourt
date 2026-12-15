@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XYYKQGTV23WDRHH9HPDF6S",
+  "session_id": "8b659c60-e8d6-4518-94f3-3047d84fb03a",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:00:13.048104Z",
+  "branch": "graph",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "web/graph.js"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "30b041534a9c",
+  "checkpoint_transcript_start": 162,
+  "transcript_lines_at_start": 162,
+  "compact_transcript_start": 22,
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 29435,
+    "cache_read_tokens": 740023,
+    "output_tokens": 24016,
+    "api_call_count": 6
+  },
+  "session_token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 123711,
+    "cache_read_tokens": 1684028,
+    "output_tokens": 39434,
+    "api_call_count": 19
+  },
+  "redaction": {
+    "replacements": 29,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 5,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
