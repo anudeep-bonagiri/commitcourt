@@ -36,6 +36,9 @@ def hold_trial(room: Courtroom, sha: str, guilty: int = 0, not_guilty: int = 0):
             room.vote(uuid4(), number < guilty)
         room.close()
         trial = wait_for(room, DONE)
+    while trial.ruling and trial.ruling.verdict == "GUILTY" and not trial.issue:
+        time.sleep(0.05)  # the sentence is carried out after the ruling
+        trial = room.trial()
     return trial
 
 

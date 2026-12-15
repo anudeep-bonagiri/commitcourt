@@ -30,6 +30,14 @@ SAMPLE = re.compile(
 )
 
 
+class Issue(BaseModel):
+    """What became of the sentence: the GitHub issue, or why there is none."""
+
+    opened: bool
+    url: str | None = None
+    reason: str
+
+
 class Case(BaseModel):
     number: int
     name: str
@@ -44,6 +52,7 @@ class Case(BaseModel):
     status: Literal["entering", "entered", "overruled", "failed"]
     decided_by: Literal["room", "precedent"] = "room"
     cites: list[int] = []
+    issue: Issue | None = None
 
     @property
     def node(self) -> Node:
@@ -77,6 +86,9 @@ def load() -> dict[str, int]:
 
     Entering a statute again would delete its node, and the link of every case under it.
     """
+    if not memory.recall_is_on():
+        # Everything would look missing, and entering it again would cut its links.
+        raise CourtError("Recall is off, so the court cannot tell what is already entered.")
     present = memory.graph().nodes
     counts = {"court_rules.md": 0, "case_law.md": 0, "checkpoints": 0}
     rules = (ROOT / "data" / "court_rules.md").read_text(encoding="utf-8")
@@ -140,7 +152,7 @@ def case_text(case: Case, commit: Commit, facts: str) -> str:
 
 def _enter_case(case: Case, text: str, commit: Commit | None) -> None:
     sets = [PRECEDENT] if case.source == "sample" else [PRECEDENT, ROOM]
-    props = case.model_dump(exclude={"status", "name"})
+    props = case.model_dump(exclude={"status", "name", "issue"})
     node = Node("Case", str(case.number), name=case.name, text=text, props=props)
     links = [Link(node, "charged_under", statute_node(case.statute))]
     if commit:
@@ -152,9 +164,14 @@ def _enter_case(case: Case, text: str, commit: Commit | None) -> None:
 def from_graph(view: memory.GraphView) -> list[Case]:
     """Every case in the graph, oldest first. A case an appeal points at is overruled."""
     overruled = {target for _, relation, target in view.links if relation == "overrules"}
+    issues = _read_register().get("issues", {})
     cases = [
         Case.model_validate(
-            {**node, "status": "overruled" if node_id in overruled else "entered"}
+            {
+                **node,
+                "status": "overruled" if node_id in overruled else "entered",
+                "issue": issues.get(str(node["number"])),
+            }
         )
         for node_id, node in view.of_kind("Case").items()
     ]
@@ -180,7 +197,7 @@ def get(number: int) -> Case:
     raise NotFound(f"There is no case {number} on the record.")
 
 
-# --- The register: case numbers, and verdicts that are still being written -----------
+# --- The register: case numbers, verdicts still being written, and the issues opened ---
 
 _register_lock = threading.Lock()
 
@@ -210,6 +227,17 @@ def next_number() -> int:
         register["last"] = max([register["last"], *on_record]) + 1
         _write_register(register)
         return register["last"]
+
+
+def record_issue(number: int, issue: Issue) -> None:
+    """Note what became of the sentence. It is bookkeeping about GitHub and not precedent.
+
+    Writing the case itself again would delete its node, and every link to it.
+    """
+    with _register_lock:
+        register = _read_register()
+        register.setdefault("issues", {})[str(number)] = issue.model_dump()
+        _write_register(register)
 
 
 def file_verdict(case: Case, commit: Commit, facts: str, notes: dict[str, str]) -> None:

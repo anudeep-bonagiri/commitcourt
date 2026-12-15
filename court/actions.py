@@ -87,18 +87,26 @@ def _body(
     not_guilty_votes: int,
     precedents: list[str],
     checkpoint_id: str | None,
+    decided_by: str = "room",
 ) -> str:
     cited = [f"- {_markdown(p, 300)}" for p in precedents[:MAX_PRECEDENTS]] or ["- None recorded."]
     if len(precedents) > MAX_PRECEDENTS:
         cited.append(f"- and {len(precedents) - MAX_PRECEDENTS} more")
+    by_room = decided_by == "room"
+    found = (
+        "The room found this commit guilty."
+        if by_room
+        else "The judge found this commit guilty by precedent, without a new vote."
+    )
+    vote = f"{guilty_votes} guilty to {not_guilty_votes} not guilty" if by_room else "none"
     return "\n".join(
         [
-            "The room found this commit guilty.",
+            found,
             "",
             f"- **Case:** {case_number}",
             f"- **Commit:** {commit_sha} ({_markdown(commit_subject, 200)})",
             f"- **Statute:** {_markdown(statute, 200)}",
-            f"- **Vote:** {guilty_votes} guilty to {not_guilty_votes} not guilty",
+            f"- **Vote:** {vote}",
             f"- **Entire checkpoint:** {_markdown(checkpoint_id, 100)}",
             "",
             f"**Holding:** {_markdown(holding, 1500)}",
@@ -172,6 +180,7 @@ def open_issue(
     precedents: list[str],
     checkpoint_id: str | None,
     repo: str | None = None,
+    decided_by: str = "room",
 ) -> IssueResult:
     """Open the issue for a guilty verdict, once per case. Blocks for up to two `gh` timeouts."""
     try:
@@ -192,6 +201,7 @@ def open_issue(
             not_guilty_votes=int(not_guilty_votes),
             precedents=precedents,
             checkpoint_id=checkpoint_id,
+            decided_by=decided_by,
         )
         title = _title(case_number, commit_sha, statute)
         with _one_at_a_time:

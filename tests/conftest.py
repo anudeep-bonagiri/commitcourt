@@ -58,4 +58,6 @@ def shas(tmp_path_factory) -> dict[str, str]:
         found[key] = _git(repo, "rev-parse", "HEAD")
     os.environ.update(COURT_STORE=str(base / "store"), COURT_DOCKET_REPO=str(repo))
     os.environ.pop("COURT_RECALL", None)
+    # Set, not removed: the env file must not turn on real GitHub issues in a test.
+    os.environ.update(COURT_ACTIONS="0", COURT_REPO="example-owner/example-repo")
     return found

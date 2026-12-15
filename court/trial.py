@@ -1,5 +1,6 @@
 """One trial at a time: its phases, the votes and the ruling. No HTTP in here."""
 
+import logging
 import threading
 import time
 from typing import Literal
@@ -7,8 +8,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 
-from court import cases, memory, precedent, sdk
-from court.cases import Case
+from court import actions, cases, memory, precedent, sdk
+from court.cases import Case, Issue
 from court.docket import Commit
 from court.errors import Conflict, CourtError, ModelUnavailable
 from court.precedent import PathStep
@@ -18,17 +19,12 @@ Phase = Literal[
     "evidence", "precedent_check", "arguments", "instructions", "voting", "ruling", "closed", "failed"
 ]  # fmt: skip
 DONE = ("closed", "failed")
+log = logging.getLogger("court")
 
 
 class Tally(BaseModel):
     guilty: int = 0
     not_guilty: int = 0
-
-
-class Issue(BaseModel):
-    opened: bool
-    url: str | None = None
-    reason: str
 
 
 class Trial(BaseModel):
@@ -47,13 +43,25 @@ class Trial(BaseModel):
     error: str | None = None
 
 
-def carry_out_sentence(trial: Trial) -> Issue | None:
-    """The one call site for court/actions.py, after a guilty verdict was entered.
-
-    That module is built on its own branch. Connect it here: it takes the ruling, the
-    commit and the names of the cited cases, and returns opened, url and reason.
-    """
-    return None
+def carry_out_sentence(trial: Trial) -> Issue:
+    """The one call site for court/actions.py, after a guilty verdict was entered."""
+    case, commit = trial.ruling, trial.commit
+    spoken = trial.instructions.citations if trial.instructions else []
+    result = actions.open_issue(
+        verdict=case.verdict,
+        case_number=case.number,
+        commit_sha=commit.sha,
+        commit_subject=commit.subject,
+        statute=case.statute,
+        holding=case.holding,
+        sentence=case.sentence,
+        guilty_votes=case.guilty,
+        not_guilty_votes=case.not_guilty,
+        precedents=list(dict.fromkeys(c.label for c in spoken if c.kind == "case")),
+        checkpoint_id=commit.checkpoint_id,
+        decided_by=case.decided_by,
+    )
+    return Issue(**result.model_dump())
 
 
 class Courtroom:
@@ -228,7 +236,20 @@ class Courtroom:
             del self._filing[case.number]
             self._set(ruling=entered, phase="closed")
         if entered.verdict == "GUILTY":
-            self._set(issue=carry_out_sentence(self.trial()))
+            # On its own thread: GitHub may be slow or down, and the ruling already stands.
+            threading.Thread(target=self._sentence, args=(self.trial(),), daemon=True).start()
+
+    def _sentence(self, trial: Trial) -> None:
+        try:
+            issue = carry_out_sentence(trial)
+            cases.record_issue(trial.ruling.number, issue)
+        except Exception as error:
+            log.exception("The sentence of case %s was not recorded", trial.ruling.number)
+            issue = Issue(opened=False, reason=f"Internal error: {type(error).__name__}")
+        with self._lock:
+            if self._trial.id == trial.id:  # the next trial may have started meanwhile
+                self._trial.issue = issue
+                self._trial.ruling = self._trial.ruling.model_copy(update={"issue": issue})
 
     def finish_pending(self) -> None:
         """Enter what an earlier run was still writing. Until then it shows as entering."""
