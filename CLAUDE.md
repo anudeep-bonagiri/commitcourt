@@ -47,13 +47,15 @@ Official statement: `docs/official-problem-statement.pdf`.
 - `court/cases.py`: loads the two sources and the checkpoint files, writes and reads cases, and keeps `register.json` in the store: the last case number, and verdicts still being written, so a crash during the write cannot lose one.
 - `court/sdk.py`: one function per step: `arraign`, `charge`, `argue`, `instruct`, `write_holding`, `appeal`, `expunge`.
 - `court/precedent.py`: the ruling by precedent and its checks.
-- `court/trial.py`: the trial's phases and votes.
+- `court/trial.py`: the trial's phases and votes, and the one call site for `court/actions.py` (`carry_out_sentence`).
 - `court/model.py`, `court/prompts.py`: one structured LLM call; the role prompts.
 - `court/budget.py`: the ledger of paid calls and the spending limits.
 - `court/meaning.py`: where each item sits on the memory map, from the local embedding model. No paid call.
 - `court/docket.py`: the commits of `COURT_DOCKET_REPO`, or of this repo, and their Entire checkpoints. Plain `git` and `entire` CLI, no LLM.
 - `court/clerk.py`: the court explains its own development from checkpoints in Cognee.
-- `court/actions.py`: opens a GitHub issue for a guilty verdict when `COURT_ACTIONS=1`. Trials do not call it yet: `carry_out_sentence` in `court/trial.py` is the empty place to connect it.
+- `court/actions.py`: opens a GitHub issue after a guilty verdict was entered, when `COURT_ACTIONS=1` and `COURT_REPO` are set.
+- `court/guard.py`: who may do what, and how often. A middleware in front of the API.
+- `court/mcp_server.py`: a read-only MCP server over the court's memory (`docs/MCP.md`).
 - `server.py`: FastAPI app implementing `docs/api-contract.md` on port 8100, serving `web/` at `/` when the folder exists.
 - The store is `COURT_STORE` or `.cognee_store/`. It is single-writer: one process at a time.
 
