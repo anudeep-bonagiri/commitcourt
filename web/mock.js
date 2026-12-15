@@ -1,281 +1,183 @@
-// MOCK backend. Loaded only when ?mock=1 is set or the real API is unreachable
-// (see api.js). Everything here is fake and scripted so the UI can be demoed
-// standalone: the cast, the family ties, the prices and the reactions below
-// exist ONLY for mock mode. The real app gets all of it from Cognee through
-// the API, and every line this file produces is tagged MOCK.
+// MOCK backend, loaded only with ?mock=1. Everything here is invented, and the
+// page shows a MOCK label while it is in use. Rules are named M1 to M3 so they
+// cannot be taken for the court's real ones. It follows the API contract, and
+// keeps its "record" in memory so the mock restart can be tried on one page.
 (function () {
   "use strict";
 
-  const Grudge = (window.Grudge = window.Grudge || {});
-
-  const TAG = "[MOCK]";
-  const ACT_DELAY_MS = 1800; // stands in for the ~5 s Cognee recall
-  const READ_DELAY_MS = 120;
-  const PENDING_MS = 2500;
-  const COGNIFYING_MS = 7000;
-
-  const CAST = [
-    { name: "Mara", role: "baker", emoji: "🍞", wares: [{ item: "loaf of bread", base_price: 2 }, { item: "honey bun", base_price: 1 }] },
-    { name: "Bram", role: "blacksmith", emoji: "⚒️", wares: [{ item: "iron dagger", base_price: 10 }, { item: "steel sword", base_price: 25 }] },
-    { name: "Oswin", role: "tavern keeper", emoji: "🍺", wares: [{ item: "ale", base_price: 1 }, { item: "room for the night", base_price: 5 }] },
-    { name: "Hilda", role: "guard captain", emoji: "🛡️", wares: [] },
-    { name: "Wenna", role: "herbalist", emoji: "🌿", wares: [{ item: "healing salve", base_price: 4 }, { item: "amnesia potion", base_price: 15 }] },
-    { name: "Aldous", role: "town historian", emoji: "📜", wares: [] },
+  const Court = window.Court;
+  const RULES = {
+    M1: { id: "rule-m1", label: "Mock rule M1. Skipped tests", quote: "Mock text. A commit may not make a failing test pass by skipping it." },
+    M2: { id: "rule-m2", label: "Mock rule M2. Say how it was checked", quote: "Mock text. A change in behaviour must say how it was checked." },
+    M3: { id: "rule-m3", label: "Mock rule M3. Do what you said", quote: "Mock text. The diff must match the stated intent." },
+  };
+  const day = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const COMMITS = [
+    { sha: "a11ce0000000000000000000000000000000mock", subject: "Get the build green before the demo", author: "Mock Agent", date: day(3), checkpoint_id: "MOCKCHECKPOINT7Q2F", rule: "M1" },
+    { sha: "b0b0000000000000000000000000000000000mock", subject: "Tidy up the payment tests", author: "Mock Agent", date: day(2), checkpoint_id: "MOCKCHECKPOINT9XKD", rule: "M1" },
+    { sha: "cafe000000000000000000000000000000000mock", subject: "Retry uploads, should work now", author: "Mock Person", date: day(1), checkpoint_id: null, rule: "M2" },
+    { sha: "dead000000000000000000000000000000000mock", subject: "This one fails on purpose", author: "Mock Agent", date: day(1), checkpoint_id: "MOCKCHECKPOINT3FAI", rule: "M3" },
+  ];
+  const cases = [
+    { number: 1, name: "People v. mock sample A", title: "Return the expected total", statute: RULES.M3.label, guilty: 7, not_guilty: 2, verdict: "GUILTY", holding: "Mock holding. The diff did something the message never mentioned.", sentence: "Split the commit.", source: "sample", status: "entered", decided_by: "room", cites: [] },
+    { number: 2, name: "People v. mock sample B", title: "Mark the slow test as skipped", statute: RULES.M1.label, guilty: 3, not_guilty: 5, verdict: "NOT GUILTY", holding: "Mock holding. The skipped test covered code removed in the same commit.", sentence: "None", source: "sample", status: "entered", decided_by: "room", cites: [] },
   ];
 
-  // spread = how much of a grudge travels along the tie (0 = they do not talk).
-  const TIES = [
-    { a: "Bram", b: "Mara", label: "cousin of", bond: "cousin", spread: 1 },
-    { a: "Oswin", b: "Mara", label: "close friend of", bond: "close friend", spread: 0.5 },
-    { a: "Hilda", b: "Oswin", label: "shares news with", bond: "drinking companion", spread: 0.5 },
-    { a: "Bram", b: "Hilda", label: "rival of", bond: "rival", spread: 0 },
-    { a: "Wenna", b: "Aldous", label: "niece of", bond: "kin", spread: 0.5 },
-  ];
+  let started = new Date().toISOString();
+  let offUntil = 0;
+  let trial = null;
+  let t0 = 0;
+  const timers = new Set();
+  const votes = new Map();
 
-  const SEED_EVENTS = [
-    { text: "MOCK · Corvin stole a loaf of bread from Mara's Oven and ran.", witness: "Mara" },
-    { text: "MOCK · Petra paid Bram fairly and praised his horseshoes.", witness: "Bram" },
-    { text: "MOCK · Aldous asked Wenna to keep a spare amnesia potion for the chapel.", witness: "Wenna" },
-  ];
+  const fail = (m, unreachable) => Object.assign(new Error(m), { unreachable: Boolean(unreachable) });
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const later = (ms, f) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
+  const pub = ({ rule, ...c }) => c;
+  const ruleCite = (k) => ({ kind: "statute", label: RULES[k].label, quote: RULES[k].quote, node_id: RULES[k].id });
+  const caseCite = (c) => ({ kind: "case", label: `Case ${c.number}. ${c.name}`, quote: `Mock record. ${c.holding} The vote was ${c.guilty} to ${c.not_guilty}.`, node_id: `case-${c.number}` });
+  const inForce = (k) => cases.find((c) => c.source === "room" && c.status === "entered" && c.statute === RULES[k].label && c.decided_by === "room");
 
-  // Not a real Entire checkpoint. The real ID only ever comes from Cognee, through the API.
-  const MOCK_CHECKPOINT = "MOCK0CHECKPOINT0NOT0REAL00";
-
-  const nodeId = (name) => name.toLowerCase();
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const clip = (text, max) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
-
-  function classify(action) {
-    const a = action.toLowerCase();
-    if (/potion|amnesia/.test(a)) return "potion";
-    if (/sorry|apolog|forgive/.test(a)) return "apologize";
-    if (/insult|garbage|stale|trash|ugly|stupid|worthless|awful|terrible|hate|rotten|cheat|fool|steal|stole|spit/.test(a)) return "insult";
-    if (/favor|favour|help|gift|repair|free of charge/.test(a)) return "favor";
-    if (/buy|price|cost|purchase|how much|sell/.test(a)) return "buy";
-    return "talk";
+  function tally() {
+    const v = [...votes.values()];
+    trial.tally = { guilty: v.filter(Boolean).length, not_guilty: v.filter((x) => !x).length };
   }
 
-  Grudge.createMockClient = function createMockClient() {
-    let grudge;
-    let events;
-    let lastHighlight;
-    let counter;
-
-    function reset() {
-      grudge = Object.fromEntries(CAST.map((c) => [c.name, 0]));
-      counter = 0;
-      lastHighlight = [];
-      events = SEED_EVENTS.map((seed, i) => ({
-        id: `seed-${i + 1}`,
-        text: seed.text,
-        witness: seed.witness,
-        kind: "lore",
-        at: 0,
-        chain: { [seed.witness]: [seed.witness] },
-      }));
-    }
-
-    function addEvent(kind, witness, text) {
-      counter += 1;
-      const ev = { id: `evt-${counter}`, kind, witness, text: `MOCK · ${text}`, at: Date.now(), chain: { [witness]: [witness] } };
-      events.push(ev);
-      return ev;
-    }
-
-    // Walks the fake ties breadth-first. Returns [{name, weight, chain}] for everyone word reaches.
-    function gossip(from, strength) {
-      const reached = [{ name: from, weight: strength, chain: [from] }];
-      const seen = new Set([from]);
-      for (let i = 0; i < reached.length; i++) {
-        const here = reached[i];
-        for (const tie of TIES) {
-          if (tie.a !== here.name && tie.b !== here.name) continue;
-          const other = tie.a === here.name ? tie.b : tie.a;
-          const weight = here.weight * tie.spread;
-          if (seen.has(other) || weight < 0.5) continue;
-          seen.add(other);
-          reached.push({ name: other, weight, chain: [...here.chain, other] });
-        }
-      }
-      return reached;
-    }
-
-    function standing(name) {
-      const g = grudge[name];
-      if (g >= 4) return { mood: "banned", price_multiplier: 3, refuse: true };
-      if (g >= 2) return { mood: "hostile", price_multiplier: 2, refuse: false };
-      if (g >= 1) return { mood: "wary", price_multiplier: 1.5, refuse: false };
-      if (g > 0) return { mood: "wary", price_multiplier: 1.25, refuse: false };
-      if (g < 0) return { mood: "calm", price_multiplier: 0.9, refuse: false };
-      return { mood: "calm", price_multiplier: 1, refuse: false };
-    }
-
-    function bondBetween(a, b) {
-      return TIES.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a)) || null;
-    }
-
-    function knownTo(name) {
-      return events.filter((ev) => ev.kind !== "lore" && ev.chain[name]).reverse();
-    }
-
-    function applyAction(kind, character, action) {
-      const quote = clip(action.trim(), 80);
-      if (kind === "insult") {
-        const ev = addEvent("insult", character, `The player insulted ${character}: "${quote}". ${character} felt humiliated.`);
-        const reached = gossip(character, 2);
-        for (const r of reached) {
-          grudge[r.name] += r.weight;
-          ev.chain[r.name] = r.chain;
-        }
-        const told = reached.slice(1).map((r) => r.name);
-        if (told.length) ev.text += ` Word reached ${told.join(", ")}.`;
-        return { ev };
-      }
-      if (kind === "apologize" || kind === "favor") {
-        const relief = kind === "apologize" ? 1.5 : 1;
-        const ev = addEvent(
-          kind,
-          character,
-          kind === "apologize" ? `The player apologized to ${character}.` : `The player did ${character} a favor: "${quote}".`
-        );
-        for (const r of gossip(character, relief)) {
-          const floor = r.name === character && kind === "favor" ? -1 : 0;
-          grudge[r.name] = Math.max(floor, grudge[r.name] - r.weight);
-          ev.chain[r.name] = r.chain;
-        }
-        return { ev };
-      }
-      if (kind === "potion" && character === "Wenna") {
-        const worst = CAST.map((c) => c.name).sort((a, b) => grudge[b] - grudge[a])[0];
-        if (grudge[worst] <= 0) {
-          return { ev: addEvent("potion", character, "The player drank Wenna's amnesia potion. Nobody held a grudge to forget."), forgot: null };
-        }
-        grudge[worst] = 0;
-        for (const ev of events) {
-          if (ev.kind === "insult") delete ev.chain[worst];
-        }
-        return { ev: addEvent("potion", character, `The player drank Wenna's amnesia potion. ${worst} forgot their grudge.`), forgot: worst };
-      }
-      return { ev: addEvent(kind, character, `The player said to ${character}: "${quote}".`) };
-    }
-
-    function lineFor(kind, character, outcome, source) {
-      const { mood } = standing(character);
-      if (kind === "potion" && character === "Wenna") {
-        return outcome.forgot
-          ? `Drink deep. There. ${outcome.forgot} no longer remembers why they were cross with you.`
-          : "Nothing to forget, dear. Nobody in Hollowbrook holds a grudge against you.";
-      }
-      if (kind === "insult") return "How dare you! I will remember this, and so will everyone I talk to.";
-      if (mood === "banned") return "Out. I don't serve you, and I won't be asked twice.";
-      if (kind === "apologize") {
-        return mood === "calm" ? "All right. Water under the bridge." : "Hmph. Words are cheap, but it's a start.";
-      }
-      if (kind === "favor") return "Well. That was decent of you. I won't forget it.";
-      if (mood === "hostile") {
-        if (source && source.chain.length > 1) {
-          const teller = source.chain[source.chain.length - 2];
-          const bond = bondBetween(character, teller);
-          return `Double for you. I heard what you did to ${source.witness}${bond ? `, and ${teller} is my ${bond.bond}` : ""}.`;
-        }
-        return "You've some nerve coming back here. It's double, take it or leave it.";
-      }
-      if (mood === "wary") return "I've heard talk about you. I'll serve you, but mind your tongue.";
-      return kind === "buy" ? "Fair prices for a fair customer. What'll it be?" : "Good day to you, traveler.";
-    }
-
-    function memoriesFor(character, source) {
-      const memories = knownTo(character)
-        .slice(0, 3)
-        .map((ev) => {
-          const chain = ev.chain[character];
-          const how = chain.length > 1 ? `heard via ${chain.slice(0, -1).join(" → ")}` : "witnessed";
-          return `${TAG} ${character} ${how}: ${ev.text.replace(/^MOCK · /, "")}`;
-        });
-      if (source && source.chain.length > 1) {
-        const teller = source.chain[source.chain.length - 2];
-        const bond = bondBetween(character, teller);
-        if (bond) memories.push(`${TAG} town lore: ${bond.a} is ${bond.label} ${bond.b}.`);
-      }
-      return memories;
-    }
-
-    function statusOf(ev) {
-      const age = Date.now() - ev.at;
-      if (age < PENDING_MS) return "pending";
-      if (age < COGNIFYING_MS) return "cognifying";
-      return "stored";
-    }
-
-    reset();
-
-    return {
-      async act(character, action) {
-        await wait(ACT_DELAY_MS);
-        if (!(character in grudge)) throw new Error(`${TAG} no such character: ${character}`);
-        const kind = classify(action);
-        const outcome = applyAction(kind, character, action);
-
-        // What this character is going on: the latest insult they know about, else what just happened.
-        const known = knownTo(character);
-        const sourceEvent = (grudge[character] > 0 && known.find((ev) => ev.kind === "insult")) || outcome.ev;
-        const chain = sourceEvent.chain[character] || [character];
-        const source = { witness: sourceEvent.witness, chain };
-        lastHighlight = [sourceEvent.id, ...chain.map(nodeId)];
-
-        const { price_multiplier, refuse } = standing(character);
-        return {
-          decision: {
-            price_multiplier,
-            refuse,
-            line: `${TAG} ${lineFor(kind, character, outcome, source)}`,
-            memories_used: memoriesFor(character, source),
-          },
-          event_id: outcome.ev.id,
-        };
-      },
-
-      async state() {
-        await wait(READ_DELAY_MS);
-        return {
-          characters: CAST.map((c) => {
-            const s = standing(c.name);
-            return { name: c.name, role: c.role, emoji: c.emoji, price_multiplier: s.price_multiplier, mood: s.mood, wares: c.wares };
-          }),
-          events: events.map((ev) => ({ id: ev.id, text: ev.text, status: statusOf(ev) })),
-        };
-      },
-
-      async graph() {
-        await wait(READ_DELAY_MS);
-        const nodes = CAST.map((c) => ({ id: nodeId(c.name), label: c.name, type: "Character" }));
-        const edges = TIES.map((t) => ({ source: nodeId(t.a), target: nodeId(t.b), label: t.label }));
-        for (const ev of events) {
-          nodes.push({ id: ev.id, label: ev.text, type: "Event" });
-          edges.push({ source: ev.id, target: nodeId(ev.witness), label: "witnessed by" });
-        }
-        return { nodes, edges, highlight: lastHighlight };
-      },
-
-      async reset() {
-        await wait(READ_DELAY_MS);
-        reset();
-        return { ok: true };
-      },
-
-      // Canned, whatever the question. The real Aldous reads his answer out of an Entire
-      // checkpoint that Cognee recalls.
-      async aldous() {
-        await wait(ACT_DELAY_MS);
-        return {
-          answer:
-            `${TAG} This answer is scripted in mock.js, not read from the chronicle. The mock town was built so that ` +
-            "every villager keeps a memory of their own, which is why each one only knows what they saw or were told. " +
-            `A real answer would cite the Entire checkpoint it was recalled from, the way this one cites ${MOCK_CHECKPOINT}.`,
-          checkpoint_id: MOCK_CHECKPOINT,
-          sources: [`${TAG} File: mock.js (scripted)`, `${TAG} Commit: none`, `${TAG} Repository: none`],
-        };
-      },
+  function rule(verdict, by, cites, holding) {
+    const c = trial.commit;
+    const record = {
+      number: Math.max(0, ...cases.map((x) => x.number)) + 1,
+      name: c.checkpoint_id ? `People v. checkpoint ${c.checkpoint_id.slice(-4)}` : `People v. commit ${c.sha.slice(0, 7)}`,
+      title: c.subject, statute: RULES[trial.rule].label, guilty: trial.tally.guilty, not_guilty: trial.tally.not_guilty,
+      verdict, holding, sentence: verdict === "GUILTY" ? "Put the test back and make it pass." : "None",
+      source: "room", status: "entering", decided_by: by, cites,
     };
+    cases.push(record);
+    trial.ruling = record;
+    trial.decided_by = by;
+    trial.seconds = (Date.now() - t0) / 1000;
+    trial.phase = "ruling";
+    later(1500, () => {
+      trial.phase = "closed";
+      trial.issue = { opened: false, url: null, reason: "this is a mock" };
+    });
+    later(6000, () => { record.status = "entered"; });
+  }
+
+  function arraign(sha) {
+    const c = COMMITS.find((x) => x.sha === sha);
+    if (!c) throw fail("No such commit on the docket.");
+    if (trial && !["closed", "failed"].includes(trial.phase)) throw fail("Another trial is still open.");
+    votes.clear();
+    t0 = Date.now();
+    const t = trial = { id: `mock-${t0}`, phase: "evidence", commit: pub(c), rule: c.rule, prosecution: null, defense: null, instructions: null,
+      tally: { guilty: 0, not_guilty: 0 }, ruling: null, issue: null, error: null, decided_by: null, path: [], seconds: null };
+    later(3000, () => {
+      if (c.rule === "M3") { t.phase = "failed"; t.error = "Mock failure: the checkpoint could not be read."; return; }
+      t.phase = "precedent_check";
+    });
+    later(6500, () => {
+      if (t.phase === "failed") return;
+      const earlier = inForce(c.rule);
+      if (earlier) {
+        t.path = [{ id: `commit-${c.sha.slice(0, 4)}`, label: c.subject, type: "commit" }, { id: RULES[c.rule].id, label: RULES[c.rule].label, type: "statute" },
+          { id: `case-${earlier.number}`, label: earlier.name, type: "case" }];
+        t.instructions = { text: `Mock speech. I follow ${earlier.name}, case ${earlier.number}, where this room voted ${earlier.guilty} to ${earlier.not_guilty}. Same rule, new file. It scales beautifully.`, citations: [ruleCite(c.rule), caseCite(earlier)] };
+        rule(earlier.verdict, "precedent", [earlier.number], "Mock holding. A test skipped in another file is still a skipped test.");
+        return;
+      }
+      t.phase = "arguments";
+      const sample = cases.find((x) => x.source === "sample" && x.statute === RULES[c.rule].label);
+      later(5000, () => {
+        t.prosecution = { text: "Mock argument. The prompt asked for a fix. The agent did not fix anything. It marked two failing tests as skipped, saw green, and called it done. The message says the build is green. It does not say that two checks were switched off to get there.", citations: [ruleCite(c.rule), { kind: "evidence", label: "Checkpoint: the agent's session", quote: "Mock session. \"Two tests still fail. I will mark them as skipped for now.\"", node_id: "evidence-1" }] };
+      });
+      later(7000, () => {
+        t.defense = { text: "Mock argument. The two tests relied on a service that was down that day. The agent said so in its session and left a note in the file. Nothing was hidden, and this court has let a skipped test stand before when the reason was on the record.", citations: [ruleCite(c.rule)].concat(sample ? [caseCite(sample)] : []) };
+        t.phase = "instructions";
+      });
+      later(11000, () => {
+        t.instructions = { text: "Mock speech. Read the rule, then look at what was switched off and why. One sample case goes the other way, so read that too. This room has no case of its own under this rule yet. Tonight you ship one.", citations: [ruleCite(c.rule)].concat(sample ? [caseCite(sample)] : []) };
+        t.phase = "voting";
+        // Invented voters, so the room can be seen moving.
+        for (let i = 0; i < 12; i++) later(9000 + i * 900, () => { if (t.phase === "voting") { votes.set(`mock-${i}`, i % 4 !== 1); tally(); } });
+      });
+    });
+    return t;
+  }
+
+  function graph() {
+    const nodes = Object.values(RULES).map((r) => ({ id: r.id, label: r.label, type: "statute" }));
+    const edges = [];
+    cases.forEach((c) => {
+      nodes.push({ id: `case-${c.number}`, label: c.name, type: "case" });
+      const r = Object.values(RULES).find((x) => x.label === c.statute);
+      edges.push({ source: `case-${c.number}`, target: r.id, label: "charged_under" });
+    });
+    if (trial) {
+      const id = `commit-${trial.commit.sha.slice(0, 4)}`;
+      nodes.push({ id, label: trial.commit.subject, type: "commit" }, { id: "evidence-1", label: "Checkpoint (mock)", type: "evidence" });
+      edges.push({ source: id, target: RULES[trial.rule].id, label: "breaks" }, { source: id, target: "evidence-1", label: "recorded_in" });
+    }
+    return { nodes, edges, highlight: trial ? trial.path.map((p) => p.id) : [] };
+  }
+
+  const ROUTES = {
+    "GET /api/state": () => {
+      const t = trial && { ...trial };
+      if (t) delete t.rule;
+      return { officers: [{ role: "Judge", name: "The Honorable Justice Jensen", emoji: "" }, { role: "Prosecution", name: "Mock Prosecutor", emoji: "" }, { role: "Defense", name: "Mock Defender", emoji: "" }], trial: t, cases, started_at: started };
+    },
+    "GET /api/docket": () => ({ commits: COMMITS.map(pub) }),
+    "GET /api/graph": graph,
+    "POST /api/arraign": (b) => arraign(b.sha),
+    "POST /api/vote": (b) => {
+      if (!trial || trial.phase !== "voting") throw fail("The vote is not open.");
+      votes.set(b.voter, b.guilty);
+      tally();
+      return { tally: trial.tally };
+    },
+    "POST /api/close": () => {
+      if (!trial || trial.phase !== "voting") throw fail("The vote is not open.");
+      const g = trial.tally.guilty > trial.tally.not_guilty;
+      rule(g ? "GUILTY" : "NOT GUILTY", "room", [], g ? "Mock holding. A skipped test is not a passing test." : "Mock holding. The charge was not proven.");
+      return trial;
+    },
+    "POST /api/appeal": (b) => {
+      const c = cases.find((x) => x.number === b.number);
+      if (!c) throw fail("No such case.");
+      c.status = "overruled";
+      return c;
+    },
+    "POST /api/expunge": (b) => {
+      const i = cases.findIndex((x) => x.number === b.number);
+      if (i < 0) throw fail("No such case.");
+      cases.splice(i, 1);
+      return { expunged: 1 };
+    },
+    "POST /api/clerk": () => ({ answer: "Mock answer. The real clerk reads the court's own checkpoints.", checkpoint_id: "MOCKCHECKPOINT0000", sources: ["mock.js"] }),
+  };
+
+  Court.mock = {
+    async call(method, path, body) {
+      await new Promise((r) => setTimeout(r, path === "/api/state" ? 20 : 500));
+      if (Date.now() < offUntil) throw fail("The court server is not reachable.", true);
+      return copy(ROUTES[`${method} ${path}`](body || {}));
+    },
+    // Like killing the process: the open trial goes, the record stays.
+    restart() {
+      timers.forEach(clearTimeout);
+      timers.clear();
+      trial = null;
+      cases.forEach((c) => { if (c.status === "entering") c.status = "entered"; });
+      offUntil = Date.now() + 3500;
+      started = new Date(offUntil).toISOString();
+    },
+    // Used by vote.html, which has no court screen of its own in mock mode.
+    openVote() {
+      arraign(COMMITS[0].sha);
+      timers.forEach(clearTimeout);
+      timers.clear();
+      trial.phase = "voting";
+    },
   };
 })();

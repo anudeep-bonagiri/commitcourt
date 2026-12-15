@@ -1,898 +1,880 @@
-// Grudge UI. Renders what the API returns: the cast, moods, prices, reactions,
-// remembered events and the gossip graph all come from the backend (or from
-// mock.js in mock mode). The only text authored here is what the PLAYER says
-// through the quick buttons. Aldous's answer, its checkpoint ID and its sources
-// come from /api/aldous the same way.
-//
-// The town itself is drawn in 3D by scene.js (Three.js). This file hands it the
-// same data the 2D panels show and nothing more.
+// The court screen. Polls /api/state and turns what changed into stage action.
+// It decides nothing: text, citations, votes, cases and timings all come from
+// the API, and everything is inserted as text.
 (function () {
   "use strict";
 
-  const Grudge = window.Grudge;
+  const Court = window.Court;
+  const { api, el, caseName } = Court;
   const $ = (id) => document.getElementById(id);
+  const stage = $("stage");
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const POLL_MS = 2000;
 
-  const KNOWN_MOODS = ["calm", "wary", "hostile", "banned"];
-  const KNOWN_STATUSES = ["pending", "cognifying", "stored"];
-  const POLL_MS = 3000;
-  const POLL_LIMIT = 60; // stop waiting on a stuck event after ~3 minutes
-  const ENTIRE_URL = "https://entire.com/gh/Jynx-hub/grudge"; // where the build's checkpoints can be read
+  // ---------- stage ----------
+  const shelf = el("div", "shelf");
+  shelf.id = "shelf";
+  const cast = Court.buildRoom($("scene"), shelf);
 
-  // Player-side shortcuts. `target` pins the action to one character.
-  const QUICK = [
-    { id: "insult", icon: "🗯️", label: "Insult", say: "I insult you to your face: your work is worthless garbage." },
-    { id: "buy", icon: "🪙", label: "Buy", say: "I'd like to buy something. What will it cost me?" },
-    { id: "apologize", icon: "🙏", label: "Apologize", say: "I'm truly sorry for how I behaved. I apologize." },
-    { id: "favor", icon: "🤝", label: "Do a favor", say: "I do you a favor: I spend the morning helping in your shop, free of charge." },
-    { id: "potion", icon: "🧪", label: "Drink amnesia potion", target: "Wenna", say: "I buy the amnesia potion from Wenna and drink it." },
-  ];
+  // Contain the 1440 x 900 stage; the art runs past it. rem follows, for the dialog.
+  function fitStage() {
+    const k = Math.min(window.innerWidth / 1440, window.innerHeight / 900);
+    stage.style.transform = `translate(${(window.innerWidth - 1440 * k) / 2}px, ${(window.innerHeight - 900 * k) / 2}px) scale(${k})`;
+    document.documentElement.style.fontSize = `${Math.max(16 * k, 11)}px`;
+  }
+  window.addEventListener("resize", fitStage);
+  fitStage();
 
-  const S = {
-    client: null,
-    mode: "connecting", // "live" | "mock"
-    bootError: null,
-    characters: [],
-    events: [],
-    graph: { nodes: [], edges: [], highlight: [] },
-    selected: null,
-    busy: false,
-    turn: null, // {character, action, status: "thinking"|"done"|"error", decision, error, startedAt}
-    freshEventId: null,
-    awaitingEventId: null,
-    aldous: null, // {status: "thinking"|"done"|"error", reply, error, startedAt}
+  // ---------- skippable time ----------
+  const skips = new Set();
+  function pause(ms) {
+    if (still.matches) return Promise.resolve();
+    return new Promise((done) => {
+      const end = () => { clearTimeout(t); skips.delete(end); done(); };
+      const t = setTimeout(end, ms);
+      skips.add(end);
+    });
+  }
+  function skip() { [...skips].forEach((f) => f()); }
+  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally")) skip(); });
+
+  // ---------- state ----------
+  let state = null;
+  let down = null; // { since, message } while the API is unreachable
+  let fresh = true; // first answer: show what already happened without replaying it
+  let gen = 0; // bumped on a new trial, so old animations stop
+  let show = blank();
+  let queue = Promise.resolve();
+  const phaseStart = {};
+
+  function blank() {
+    return { id: null, queued: {}, done: {}, full: {}, pending: 0 };
+  }
+
+  const SPEAKERS = {
+    prosecution: { box: "pros", role: "Prosecution", match: /prosecut/i, actor: "prosecution", x: 425 },
+    defense: { box: "def", role: "Defense", match: /defen/i, actor: "defense", x: 983 },
+    instructions: { box: "judge", role: "The judge", match: /judge/i, actor: "judge", x: 720 },
+  };
+  function officer(match) {
+    return ((state && state.officers) || []).find((o) => match.test(o.role || "")) || null;
+  }
+
+  function elapsed(key) {
+    if (!phaseStart[key]) {
+      let t = Number(sessionStorage.getItem(`court.${key}`));
+      if (!t) { t = Date.now(); sessionStorage.setItem(`court.${key}`, String(t)); }
+      phaseStart[key] = t;
+    }
+    return Math.floor((Date.now() - phaseStart[key]) / 1000);
+  }
+  function clock(key) {
+    const n = el("span", "clock", `${elapsed(key)} s`);
+    n.dataset.clock = key;
+    return n;
+  }
+  setInterval(() => {
+    document.querySelectorAll("[data-clock]").forEach((n) => { n.textContent = `${elapsed(n.dataset.clock)} s`; });
+    if (down) paintNotice();
+  }, 1000);
+
+  // ---------- text ----------
+  function fit(box) {
+    const t = box.querySelector(".words");
+    if (!t || !t.clientHeight) return;
+    for (let s = 23; s >= 16; s--) {
+      t.style.fontSize = `${s}px`;
+      if (t.scrollHeight <= t.clientHeight + 1) break;
+    }
+  }
+
+  // Types into a box already sized for the whole text, so nothing jumps.
+  async function type(node, text, g) {
+    const on = el("span");
+    const off = el("span", "unsaid");
+    node.replaceChildren(on, off);
+    on.textContent = text;
+    if (still.matches) return;
+    let skipped = false;
+    const end = () => { skipped = true; };
+    skips.add(end);
+    const t0 = performance.now();
+    const speed = Math.max(60, text.length / 6); // at most six seconds
+    while (!skipped && g === gen) {
+      const n = Math.floor(((performance.now() - t0) / 1000) * speed);
+      if (n >= text.length) break;
+      on.textContent = text.slice(0, n);
+      off.textContent = text.slice(n);
+      await new Promise(requestAnimationFrame);
+    }
+    skips.delete(end);
+    on.textContent = text;
+    off.textContent = "";
+  }
+
+  const KIND = { statute: "Rule", case: "Case", evidence: "Evidence" };
+  function chip(c) {
+    const b = el("button", `chip ${KIND[c.kind] ? c.kind : "evidence"}`);
+    b.type = "button";
+    b.append(el("b", "", KIND[c.kind] || "Source"), el("span", "", c.label));
+    b.title = c.label;
+    b.addEventListener("click", (ev) => { ev.stopPropagation(); openQuote(c); });
+    return b;
+  }
+
+  // A cited rule or case leaves the shelf; evidence leaves the clerk's desk.
+  function fly(c, toX) {
+    if (still.matches) return;
+    const card = el("div", `flier ${c.kind}`, c.label);
+    stage.appendChild(card);
+    const from = c.kind === "evidence" ? [1080, 500] : [1270, 480];
+    const anim = card.animate([
+      { transform: `translate(${from[0]}px, ${from[1]}px) scale(.5) rotate(0deg)`, opacity: 0 },
+      { transform: `translate(${from[0] - 10}px, ${from[1] - 50}px) scale(1) rotate(-5deg)`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${(from[0] + toX) / 2 - 80}px, 400px) scale(1.1) rotate(4deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(${toX - 90}px, 490px) scale(.6) rotate(0deg)`, opacity: 0 },
+    ], { duration: 950, easing: "ease-in-out" });
+    anim.onfinish = anim.oncancel = () => card.remove();
+  }
+
+  function panelHead(who) {
+    const o = officer(who.match);
+    const h = el("header");
+    h.append(el("h2", "", who.role));
+    if (o && o.name) h.append(el("span", "name", o.name));
+    return h;
+  }
+
+  function paintSpeech(key) {
+    const who = SPEAKERS[key];
+    const box = $(who.box);
+    const t = state.trial;
+    const speech = t && t[key];
+    if (speech && (show.done[key] || show.queued[key])) return; // speak() owns it
+    if (box.dataset.state === "waiting" && box.dataset.trial === t.id) return;
+    box.dataset.state = "waiting";
+    box.dataset.trial = t.id;
+    const w = el("p", "waiting", key === "instructions" ? "Looking up earlier cases for the room. " : "Looking up the rules and preparing the argument. ");
+    w.append(clock(`${t.id}.${key === "instructions" ? "instructions" : "arguments"}`));
+    box.replaceChildren(panelHead(who), w);
+  }
+
+  async function speak(key, speech, instant, g) {
+    const who = SPEAKERS[key];
+    const box = $(who.box);
+    box.dataset.state = "said";
+    const words = el("div", "words");
+    const chips = el("div", "chips");
+    const cites = speech.citations || [];
+    cites.forEach((c) => chips.append(chip(c)));
+    if (!cites.length) chips.append(el("span", "none", "No rule or case cited"));
+    words.textContent = speech.text;
+    box.replaceChildren(panelHead(who), words, chips);
+    const more = el("button", "more", "Read in full");
+    more.type = "button";
+    more.addEventListener("click", () => openSpeech(who.role, speech));
+    box.querySelector("header").append(more);
+    fit(box);
+    if (instant) return;
+    $("sr").textContent = `${who.role}: ${speech.text}`;
+    const actor = cast[who.actor];
+    actor.classList.add("speaking");
+    [...chips.children].forEach((c) => c.classList.add("wait"));
+    (async () => {
+      for (let i = 0; i < cites.length; i++) {
+        if (g !== gen) return;
+        fly(cites[i], who.x);
+        await pause(800);
+        chips.children[i].classList.remove("wait");
+      }
+      if (!cites.length) chips.firstChild.classList.remove("wait");
+    })();
+    await type(words, speech.text, g);
+    actor.classList.remove("speaking");
+    await pause(500);
+  }
+
+  // ---------- the ruling ----------
+  function pathCards(t) {
+    const cited = (t.ruling.cites || []).map((n) => (state.cases || []).find((c) => c.number === n)).filter(Boolean);
+    const guilty = t.ruling.verdict === "GUILTY";
+    const row = [];
+    (t.path || []).forEach((p, i) => {
+      const type = String(p.type || "").toLowerCase();
+      const isCase = /case|verdict|precedent/.test(type);
+      const isLaw = /statute|rule/.test(type);
+      if (i) {
+        const a = el("div", "arrow");
+        a.append(el("i"), el("b"));
+        row.push(a);
+      }
+      const card = el("div", `step ${isCase ? "case" : isLaw ? "statute" : "commit"}`);
+      card.append(el("small", "", isCase ? "This room's earlier case" : isLaw ? (guilty ? "Rule it broke" : "Rule checked") : "New commit"));
+      const c = isCase && (cited.find((x) => p.label && String(p.label).includes(caseName(x))) || cited[0]);
+      card.append(el("strong", "", isLaw || !isCase ? p.label : c ? caseName(c) : p.label));
+      if (c) card.append(el("em", "", `Case ${c.number}: ${c.verdict}, the room voted ${c.guilty} to ${c.not_guilty}`));
+      row.push(card);
+    });
+    return row;
+  }
+
+  function paintVerdict(t) {
+    const r = t.ruling;
+    const box = $("verdict");
+    const byPrecedent = (t.decided_by || r.decided_by) === "precedent";
+    const guilty = r.verdict === "GUILTY";
+    box.classList.toggle("is-guilty", guilty);
+    const facts = el("div", "facts");
+    if (byPrecedent) {
+      facts.append(el("p", "", "Ruled by precedent. No new vote."));
+      if (typeof t.seconds === "number") {
+        const p = el("p", "secs");
+        p.append(el("b", "", t.seconds.toFixed(1)), " seconds from arraignment to ruling");
+        facts.append(p);
+      }
+    } else {
+      facts.append(el("p", "", `The room voted ${r.guilty} guilty to ${r.not_guilty} not guilty.${r.guilty === r.not_guilty ? " A tie acquits." : ""}`));
+    }
+    if (r.status === "entering") facts.append(el("p", "dim", "Being entered into the court's memory."));
+    if (r.status === "entered") facts.append(el("p", "dim", `Entered as case ${r.number}.`));
+    if (r.status === "failed") facts.append(el("p", "bad", "This ruling could not be saved to memory."));
+    box.replaceChildren(el("div", "stamp", r.verdict), el("h2", "", caseName(r)), facts);
+  }
+
+  function rulingWords(t) {
+    const r = t.ruling;
+    const byPrecedent = (t.decided_by || r.decided_by) === "precedent";
+    const parts = [];
+    if (byPrecedent && t.instructions) parts.push(t.instructions.text);
+    if (r.holding) parts.push(byPrecedent && t.instructions ? `Holding: ${r.holding}` : r.holding);
+    if (r.sentence && !/^none\.?$/i.test(r.sentence)) parts.push(`Sentence: ${r.sentence}`);
+    return parts.join("\n\n");
+  }
+
+  function paintHolding(t) {
+    const box = $("holding");
+    const head = panelHead({ role: "The ruling", match: /judge/i });
+    const more = el("button", "more", t.prosecution ? "See the arguments" : "Read in full");
+    more.type = "button";
+    more.addEventListener("click", () => (t.prosecution ? openArguments(t) : openSpeech("The ruling", { text: rulingWords(t), citations: (t.instructions || {}).citations })));
+    head.append(more);
+    const chips = el("div", "chips");
+    ((t.instructions && t.instructions.citations) || []).slice(0, 3).forEach((c) => chips.append(chip(c)));
+    if (t.issue) {
+      let url = null;
+      try { url = new URL(t.issue.url); } catch (err) { /* no link */ }
+      if (t.issue.opened && url && url.protocol === "https:") {
+        const a = el("a", "chip issue", "Open the GitHub issue");
+        a.href = url.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        chips.append(a);
+      } else if (t.issue.reason) chips.append(el("span", "none", `No issue opened: ${t.issue.reason}`));
+    }
+    const words = el("div", "words", rulingWords(t));
+    box.replaceChildren(head, words, chips);
+    fit(box);
+    return words;
+  }
+
+  function retrigger(node, cls, ms) {
+    node.classList.remove(cls);
+    void node.getBoundingClientRect();
+    node.classList.add(cls);
+    setTimeout(() => node.classList.remove(cls), ms);
+  }
+
+  async function rule(instant, g) {
+    const t = state.trial;
+    if (!t || !t.ruling) return;
+    const byPrecedent = (t.decided_by || t.ruling.decided_by) === "precedent";
+    const cards = byPrecedent ? pathCards(t) : [];
+    $("path").replaceChildren(...cards);
+    $("verdict").replaceChildren();
+    $("holding").replaceChildren();
+    show.ruling = byPrecedent ? "precedent" : "ruling";
+    layout();
+    if (!instant) {
+      $("verdict").classList.add("wait");
+      $("holding").classList.add("wait");
+      cards.forEach((c) => c.classList.add("wait"));
+      for (const c of cards) {
+        if (g !== gen) return;
+        c.classList.remove("wait");
+        await pause(c.classList.contains("arrow") ? 650 : 750);
+      }
+      if (g !== gen) return;
+      cast.card.classList.add("slam");
+      setTimeout(() => cast.card.classList.remove("slam"), 900);
+      await pause(430);
+      if (g !== gen) return;
+      retrigger($("scene"), "shake", 600);
+    }
+    const latest = () => (state.trial && state.trial.id === t.id && state.trial.ruling ? state.trial : t);
+    $("verdict").classList.remove("wait");
+    paintVerdict(latest());
+    if (!instant) {
+      $("verdict").querySelector(".stamp").classList.add("slammed");
+      $("sr").textContent = `${t.ruling.verdict}. ${caseName(t.ruling)}.`;
+      await pause(900);
+    }
+    if (g !== gen) return;
+    $("holding").classList.remove("wait");
+    const words = paintHolding(latest());
+    if (!instant) {
+      cast.judge.classList.add("speaking");
+      await type(words, words.textContent, g);
+      cast.judge.classList.remove("speaking");
+    }
+    if (g !== gen) return;
+    show.done.ruling = JSON.stringify([latest().ruling, latest().issue, latest().seconds]);
+    if (byPrecedent && t.ruling.verdict === "GUILTY") {
+      cast.judge.classList.add("relieved");
+      $("relief").hidden = false;
+    }
+    layout();
+  }
+
+  // ---------- layout ----------
+  const WAITING = {
+    evidence: ["Reading the evidence", "The clerk is collecting the diff and the agent session behind this commit."],
+    precedent_check: ["Checking the record", "Which rule did it break, and has this room already decided a case under that rule?"],
+    ruling: ["Writing the ruling", "The judge is writing down what was decided."],
+    closed: ["Closed", "This trial is closed."],
   };
 
-  let graphView = null;
-  let town3d = null; // the 3D town, once scene.js has loaded
-  let gossipSig = "";
-  let pollTimer = null;
-  let pollCount = 0;
-  let thinkingTimer = null;
-  let aldousTimer = null;
-  let resetArmTimer = null;
-  let stateSig = "";
-  let eventSig = "";
+  function viewOf() {
+    const t = state && state.trial;
+    if (!t) return "idle";
+    if (show.ruling) return show.ruling;
+    if (t.phase === "failed") return "failed";
+    const argued = t.prosecution || t.defense || t.phase === "arguments";
+    if (!argued) return "wait";
+    const spoken = show.done.prosecution && show.done.defense;
+    return spoken && t.phase !== "arguments" ? "judge" : "args";
+  }
 
-  // ---------- helpers ----------
-
-  function el(tag, attrs, ...kids) {
-    const node = document.createElement(tag);
-    for (const [key, value] of Object.entries(attrs || {})) {
-      if (value == null || value === false) continue;
-      if (key === "class") node.className = value;
-      else if (key === "text") node.textContent = value;
-      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-      else if (key in node) node[key] = value;
-      else node.setAttribute(key, value === true ? "" : value);
+  function layout() {
+    const view = viewOf();
+    const t = state && state.trial;
+    const changed = stage.dataset.view !== view;
+    stage.dataset.view = view;
+    stage.dataset.phase = t ? t.phase : "";
+    const note = $("note");
+    if (view === "idle") note.replaceChildren(...idleNote());
+    if (view === "failed") {
+      note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error || "The server gave no reason."), docketButton("Open the docket"));
     }
-    for (const kid of kids.flat()) {
-      if (kid != null && kid !== false) node.append(kid);
-    }
-    return node;
-  }
-
-  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
-
-  function findCharacter(name) {
-    return S.characters.find((c) => same(c.name, name)) || null;
-  }
-
-  function multiplierOf(value) {
-    const m = Number(value);
-    return Number.isFinite(m) && m >= 0 ? m : 1;
-  }
-
-  function trimNumber(n) {
-    return String(Math.round(n * 100) / 100);
-  }
-
-  function formatMultiplier(m) {
-    const text = trimNumber(m);
-    return `×${text.includes(".") ? text : text + ".0"}`;
-  }
-
-  function describeMultiplier(m) {
-    if (m === 1) return "the fair price";
-    if (m === 2) return "double";
-    if (m === 3) return "triple";
-    if (m > 1) return `${Math.round((m - 1) * 100)}% extra`;
-    return `${Math.round((1 - m) * 100)}% off`;
-  }
-
-  function moodChip(mood) {
-    const text = String(mood || "unknown").toLowerCase();
-    const cls = KNOWN_MOODS.includes(text) ? text : "unknown";
-    return el("span", { class: `mood mood-${cls}`, text });
-  }
-
-  function priceClass(m) {
-    if (m > 1) return "is-up";
-    if (m < 1) return "is-down";
-    return "";
-  }
-
-  // ---------- town ----------
-
-  // The roster strip under the 3D town: the same cast, as buttons. It is also the whole
-  // town view when the 3D scene cannot load.
-  function renderTown() {
-    const root = $("town");
-    root.replaceChildren();
-    if (!S.characters.length) {
-      root.append(
-        el("p", {
-          class: "town-empty",
-          text: S.bootError ? `The town is out of reach. ${S.bootError.message}` : "Waking the town…",
-        })
-      );
-    }
-    for (const c of S.characters) {
-      const m = multiplierOf(c.price_multiplier);
-      const mood = String(c.mood || "").toLowerCase();
-      const thinking = S.turn && S.turn.status === "thinking" && same(S.turn.character, c.name);
-      root.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: [
-              "chip",
-              KNOWN_MOODS.includes(mood) ? `chip-${mood}` : "",
-              same(c.name, S.selected) ? "is-selected" : "",
-              thinking ? "is-thinking" : "",
-            ].join(" "),
-            ariaPressed: String(same(c.name, S.selected)),
-            title: c.role ? `${c.name}, ${c.role}` : c.name,
-            onclick: () => selectCharacter(c.name),
-          },
-          el(
-            "span",
-            { class: "chip-who" },
-            el("span", { class: "chip-emoji", text: c.emoji || "❔" }),
-            el("span", { class: "chip-name", text: c.name })
-          ),
-          el(
-            "span",
-            { class: "chip-foot" },
-            el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
-            moodChip(c.mood)
-          )
-        )
-      );
-    }
-    syncScene();
-  }
-
-  // The 3D town gets exactly what the roster shows: the cast as /api/state returned it.
-  function syncScene() {
-    if (!town3d) return;
-    const rebuilt = town3d.setCast(
-      S.characters.map((c) => {
-        const m = multiplierOf(c.price_multiplier);
-        return { name: c.name, role: c.role, emoji: c.emoji, mood: c.mood, priceText: formatMultiplier(m), priceTone: priceClass(m) };
-      })
-    );
-    town3d.setSelected(S.selected);
-    town3d.setThinking(S.turn && S.turn.status === "thinking" ? S.turn.character : null);
-    if (rebuilt) {
-      gossipSig = ""; // new stalls: the arcs have to be drawn again
-      updateGossip();
-    }
-  }
-
-  function selectCharacter(name) {
-    S.selected = name;
-    renderTown();
-    renderAction();
-    $("action-text").focus();
-    if (town3d) town3d.focus([name]);
-  }
-
-  // ---------- action box ----------
-
-  function renderAction() {
-    const who = S.selected ? findCharacter(S.selected) : null;
-    $("action-target").textContent = who ? `facing ${who.emoji || ""} ${who.name}` : "pick a townsperson first";
-    const blocked = S.busy || !who;
-    $("action-text").disabled = S.busy || !S.characters.length;
-    $("btn-send").disabled = blocked;
-    $("btn-reset").disabled = S.busy; // a reset mid-turn would race the reply still on its way
-    $("btn-send").textContent = S.busy ? "Waiting…" : "Say it";
-
-    const quick = $("quick");
-    quick.replaceChildren();
-    for (const q of QUICK) {
-      const target = q.target ? findCharacter(q.target) : who;
-      quick.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: `btn btn-quick quick-${q.id}`,
-            disabled: S.busy || !target,
-            title: target ? `${target.name}: “${q.say}”` : "",
-            onclick: () => act(target.name, q.say),
-          },
-          el("span", { class: "quick-icon", text: q.icon }),
-          el("span", { text: q.label }),
-          q.target ? el("span", { class: "quick-target", text: q.target }) : null
-        )
-      );
-    }
-  }
-
-  // ---------- response ----------
-
-  function renderEmptyResponse() {
-    return el(
-      "div",
-      { class: "resp-empty" },
-      el("span", { class: "resp-empty-mark", text: "🕯️" }),
-      el("p", { class: "resp-empty-title", text: "Nobody has reacted yet." }),
-      el("p", {
-        class: "resp-empty-sub",
-        text: "Pick a townsperson, then say or do something. Each reaction is recalled from the town's memory graph at that moment, and the memories it used show up here.",
-      })
-    );
-  }
-
-  // The waiting beat: flames, who is busy, and a clock running from startedAt.
-  // Returns the node and the clock's timer, which the caller clears on its next render.
-  function thinkingBeat(startedAt, title, sub) {
-    const seconds = () => `${Math.round((Date.now() - startedAt) / 1000)}s`;
-    const elapsed = el("span", { class: "thinking-clock", text: seconds() });
-    const timer = setInterval(() => {
-      elapsed.textContent = seconds();
-    }, 250);
-    const node = el(
-      "div",
-      { class: "thinking" },
-      el("div", { class: "thinking-flames", ariaHidden: "true" }, el("i"), el("i"), el("i")),
-      el("p", { class: "thinking-title" }, title),
-      el("p", { class: "thinking-sub" }, sub, " · ", elapsed)
-    );
-    return { node, timer };
-  }
-
-  function renderThinking(turn, who) {
-    clearInterval(thinkingTimer);
-    const beat = thinkingBeat(
-      turn.startedAt,
-      [el("strong", { text: who.name }), " is thinking…"],
-      S.mode === "mock" ? "MOCK · pretending to search memory" : `recalling what ${who.name} saw or was told`
-    );
-    thinkingTimer = beat.timer;
-    return beat.node;
-  }
-
-  function renderPrice(decision, who) {
-    const m = multiplierOf(decision.price_multiplier);
-    const refused = Boolean(decision.refuse);
-    const wares = Array.isArray(who.wares) ? who.wares.filter((w) => w && Number.isFinite(Number(w.base_price))) : [];
-
-    const box = el("div", { class: `price ${refused ? "is-refused" : priceClass(m)}` });
-    box.append(el("span", { class: "box-label", text: "Price" }));
-    if (refused) {
-      box.append(
-        el("span", { class: "stamp", text: "Refused" }),
-        el("p", { class: "price-note", text: `${who.name} will not serve you.` })
-      );
-      return box;
-    }
-    box.append(
-      el("p", { class: "price-formula" }, el("span", { class: "price-base", text: "base" }), " ", el("strong", { text: formatMultiplier(m) })),
-      el("p", { class: "price-note", text: describeMultiplier(m) })
-    );
-    if (wares.length) {
-      const list = el("ul", { class: "price-wares" });
-      for (const w of wares.slice(0, 2)) {
-        const base = Number(w.base_price);
-        list.append(
-          el(
-            "li",
-            null,
-            el("span", { class: "ware-name", text: String(w.item || "item") }),
-            el("span", { class: "ware-math", text: `${trimNumber(base)} ${formatMultiplier(m)} = ` }),
-            el("strong", { text: `${trimNumber(base * m)}c` })
-          )
-        );
+    if (view === "wait") {
+      const key = `${t.id}.${t.phase}`;
+      if (note.dataset.key !== key || changed) {
+        const [title, text] = WAITING[t.phase] || [t.phase, ""];
+        const p = el("p", "waiting", "Working. ");
+        p.append(clock(key));
+        note.replaceChildren(el("h2", "", title), el("p", "", text), p);
+        note.dataset.key = key;
       }
-      box.append(list);
     }
-    return box;
+    if (view === "args" || view === "judge") for (const k of ["prosecution", "defense"]) paintSpeech(k);
+    if (view === "judge") paintSpeech("instructions");
+    if (changed) for (const id of ["pros", "def", "judge", "holding"]) fit($(id));
+    cast.clerk.classList.toggle("speaking", Boolean(t) && t.phase === "evidence");
+    cast.judge.classList.toggle("searching", Boolean(t) && /precedent_check|instructions/.test(t.phase) && !show.queued.instructions);
+    shelf.classList.toggle("searched", Boolean(t) && /precedent_check|arguments|instructions/.test(t.phase));
   }
 
-  function renderMemories(turn, who) {
-    const used = turn.decision.memories_used;
-    const memories = Array.isArray(used) ? used.map(String) : [];
-    const open = turn.memoriesOpen == null ? memories.length > 0 : turn.memoriesOpen;
-    const details = el("details", { class: "memories", open });
-    details.addEventListener("toggle", () => {
-      turn.memoriesOpen = details.open;
-    });
-    details.append(
-      el(
-        "summary",
-        null,
-        el("span", { class: "box-label", text: "Memories used" }),
-        el("span", { class: "memories-count", text: String(memories.length) })
-      )
-    );
-    if (!memories.length) {
-      details.append(el("p", { class: "memories-none", text: `${who.name} recalled nothing about you.` }));
-      return details;
-    }
-    details.append(el("ul", { class: "memories-list" }, memories.map((m) => el("li", { text: m }))));
-    return details;
+  function docketButton(text) {
+    const b = el("button", "primary", text);
+    b.type = "button";
+    b.addEventListener("click", openDocket);
+    return b;
   }
 
-  function renderResponse() {
-    const root = $("response");
-    clearInterval(thinkingTimer);
-    root.replaceChildren();
-    const turn = S.turn;
-    root.className = `panel response${turn ? ` is-${turn.status}` : ""}`;
-    if (!turn) {
-      root.append(renderEmptyResponse());
-      return;
-    }
-
-    const who = findCharacter(turn.character) || { name: turn.character, role: "", emoji: "❔" };
-    root.append(
-      el(
-        "div",
-        { class: "resp-head" },
-        el("span", { class: "resp-emoji", text: who.emoji || "❔" }),
-        el("div", { class: "resp-who" }, el("strong", { text: who.name }), el("span", { text: who.role || "" })),
-        turn.status === "done" ? moodChip(who.mood) : null
-      ),
-      el("p", { class: "resp-you" }, el("span", { class: "resp-you-label", text: "You" }), `“${turn.action}”`)
-    );
-
-    if (turn.status === "thinking") {
-      root.append(renderThinking(turn, who));
-      return;
-    }
-    if (turn.status === "error") {
-      root.append(
-        el(
-          "div",
-          { class: "resp-error" },
-          el("p", { class: "resp-error-title", text: `${who.name} did not answer.` }),
-          el("p", { class: "resp-error-sub", text: turn.error }),
-          el("p", { class: "resp-error-sub", text: "Nothing is made up when the backend fails. Try again once it is back." })
-        )
-      );
-      return;
-    }
-
-    const decision = turn.decision;
-    root.append(
-      el("blockquote", { class: "resp-line", text: String(decision.line || "…") }),
-      el("div", { class: "resp-foot" }, renderPrice(decision, who), renderMemories(turn, who))
-    );
+  function idleNote() {
+    if (!state) return [el("h2", "", "Opening the court"), el("p", "waiting", "Waiting for the server.")];
+    const out = [el("h2", "", "No commit is on trial")];
+    const last = roomCases().filter((c) => c.status !== "failed").pop();
+    out.push(el("p", "", last
+      ? `This room last decided ${caseName(last)}: ${last.verdict}${last.decided_by === "precedent" ? ", by precedent" : `, ${last.guilty} to ${last.not_guilty}`}.`
+      : "This room has not decided a case yet."));
+    out.push(docketButton("Pick a commit"));
+    return out;
   }
 
-  // ---------- memory log ----------
-
-  function renderLog() {
-    const list = $("log");
-    list.replaceChildren();
-    const recalled = new Set((S.graph.highlight || []).map(String));
-    const counts = { pending: 0, cognifying: 0, stored: 0 };
-
-    for (const ev of S.events.slice().reverse()) {
-      const raw = String(ev.status || "unknown").toLowerCase();
-      const status = KNOWN_STATUSES.includes(raw) ? raw : "unknown";
-      if (status in counts) counts[status] += 1;
-      const isRecalled = recalled.has(String(ev.id));
-      list.append(
-        el(
-          "li",
-          {
-            class: ["log-item", `log-${status}`, isRecalled ? "is-recalled" : "", same(ev.id, S.freshEventId) ? "is-fresh" : ""].join(" "),
-          },
-          el(
-            "div",
-            { class: "log-meta" },
-            el("span", { class: `badge badge-${status}`, text: raw }),
-            isRecalled ? el("span", { class: "badge badge-recalled", text: "recalled" }) : null
-          ),
-          el("p", { class: "log-text", text: String(ev.text || "") })
-        )
-      );
-    }
-    if (!S.events.length) {
-      list.append(el("li", { class: "log-empty", text: "Nothing remembered yet." }));
-    }
-
-    const waiting = counts.pending + counts.cognifying;
-    $("log-count").textContent = S.events.length ? `${counts.stored} stored${waiting ? ` · ${waiting} settling` : ""}` : "";
+  function paintHead() {
+    const t = state && state.trial;
+    const head = $("trial-head");
+    const key = t ? t.id + t.commit.sha + (t.commit.checkpoint_id || "") : "";
+    if (head.dataset.key === key) return;
+    head.dataset.key = key;
+    if (!t) { head.replaceChildren(); return; }
+    const c = t.commit;
+    const meta = el("div", "meta");
+    meta.append(el("code", "", c.sha.slice(0, 7)), el("span", "", c.author),
+      el("span", "", c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"));
+    const title = el("strong", "", c.subject);
+    title.title = c.subject;
+    head.replaceChildren(el("small", "", "On trial"), title, meta);
   }
 
-  // ---------- graph ----------
-
-  function renderGraph() {
-    graphView.setData(S.graph, S.characters);
-    const lit = (S.graph.highlight || []).length;
-    $("graph-note").textContent = lit ? "glowing: what the last reaction recalled" : "who knows whom, and what they saw";
-    updateGossip();
-  }
-
-  // The graph and Aldous open in the same space over the town, so one closes the other.
-  function setGraphOpen(open) {
-    $("graph-panel").hidden = !open;
-    $("btn-graph").setAttribute("aria-pressed", String(open));
-    if (open) setAldousOpen(false);
-    measureStage();
-  }
-
-  // ---------- Aldous, the Town Historian ----------
-
-  function setAldousOpen(open) {
-    $("aldous-panel").hidden = !open;
-    $("btn-aldous").setAttribute("aria-pressed", String(open));
-    if (open) {
-      setGraphOpen(false);
-      $("aldous-question").focus();
-    }
-    measureStage();
-  }
-
-  // Text with every mention of the checkpoint ID lit up.
-  function citing(text, checkpointId) {
-    if (!checkpointId) return [text];
-    return text
-      .split(checkpointId)
-      .flatMap((part, i) => (i ? [el("mark", { class: "checkpoint", text: checkpointId }), part] : [part]));
-  }
-
-  function renderAldousReply(reply) {
-    const checkpointId = String(reply.checkpoint_id || "").trim();
-    const sources = Array.isArray(reply.sources) ? reply.sources.map(String) : [];
-    return [
-      el("blockquote", { class: "aldous-line" }, citing(String(reply.answer || "…"), checkpointId)),
-      el(
-        "div",
-        { class: "aldous-cite" },
-        el(
-          "p",
-          { class: "aldous-cite-row" },
-          el("span", { class: "box-label", text: "Entire checkpoint" }),
-          checkpointId
-            ? el("mark", { class: "checkpoint", text: checkpointId })
-            : el("span", { class: "aldous-none", text: "Aldous cited none." }),
-          el("a", { class: "aldous-link", href: ENTIRE_URL, target: "_blank", rel: "noopener", text: "Read the checkpoints on Entire ↗" })
-        ),
-        el("span", { class: "box-label", text: "Sources" }),
-        sources.length
-          ? el("ul", { class: "memories-list aldous-sources" }, sources.map((source) => el("li", { text: source })))
-          : el("p", { class: "aldous-none", text: "Aldous named no sources." })
-      ),
-    ];
-  }
-
-  function renderAldous() {
-    const root = $("aldous-answer");
-    const ask = S.aldous;
-    const waiting = Boolean(ask && ask.status === "thinking");
-    clearInterval(aldousTimer);
-    root.replaceChildren();
-    $("aldous-question").disabled = waiting;
-    $("btn-ask").disabled = waiting || !S.client;
-    $("btn-ask").textContent = waiting ? "Waiting…" : "Ask";
-
-    if (!ask) {
-      root.append(
-        el(
-          "div",
-          { class: "resp-empty" },
-          el("p", {
-            class: "resp-empty-sub",
-            text: "Aldous keeps the chronicle of how this town was built: an Entire checkpoint from the build, loaded into the town's memory. Ask, and he reads his answer out of it.",
-          })
-        )
-      );
-    } else if (waiting) {
-      const beat = thinkingBeat(
-        ask.startedAt,
-        [el("strong", { text: "Aldous" }), " is leafing through the chronicle…"],
-        S.mode === "mock" ? "MOCK · pretending to read the chronicle" : "recalling the build's checkpoint · this can take a minute"
-      );
-      aldousTimer = beat.timer;
-      root.append(beat.node);
-    } else if (ask.status === "error") {
-      root.append(
-        el(
-          "div",
-          { class: "resp-error", role: "alert" },
-          el("p", { class: "resp-error-title", text: "Aldous did not answer." }),
-          el("p", { class: "resp-error-sub", text: ask.error }),
-          el("p", { class: "resp-error-sub", text: "Nothing is made up when the chronicle cannot be read. Try again once it is back." })
-        )
-      );
-    } else {
-      root.append(...renderAldousReply(ask.reply));
-    }
-  }
-
-  async function askAldous() {
-    const box = $("aldous-question");
-    if (!S.client || (S.aldous && S.aldous.status === "thinking")) return;
-    const question = box.value.trim() || box.defaultValue;
-    box.value = question;
-
-    S.aldous = { status: "thinking", startedAt: Date.now() };
-    renderAldous();
-    try {
-      const reply = await S.client.aldous(question);
-      if (!reply || typeof reply.answer !== "string") throw new Error("The reply had no answer in it.");
-      S.aldous = { ...S.aldous, status: "done", reply };
-    } catch (err) {
-      S.aldous = { ...S.aldous, status: "error", error: err && err.message ? err.message : String(err) };
-    }
-    renderAldous();
-  }
-
-  // ---------- gossip in the 3D town ----------
-
-  // Works out, from /api/graph alone, the hops the last reaction's memory travelled between
-  // characters: [{from, to, label}] in order. `highlight` gives the path and the edges give
-  // the tie. Nothing about who is related to whom lives in this file.
-  function gossipHops() {
-    const castNames = new Map(S.characters.map((c) => [String(c.name).toLowerCase(), c.name]));
-    const nameOf = new Map(); // node id -> character name
-    const idsOf = new Map(); // character name -> node ids
-    const labelOf = new Map();
-    const kindOf = new Map();
-    for (const n of S.graph.nodes) {
-      const id = String(n.id);
-      const label = String(n.label == null ? n.id : n.label);
-      const name = castNames.get(label.toLowerCase()) || castNames.get(id.toLowerCase());
-      labelOf.set(id, Grudge.prettifyLabel(label));
-      kindOf.set(id, Grudge.kindOfNode(n.type));
-      if (!name) continue;
-      nameOf.set(id, name);
-      idsOf.set(name, [...(idsOf.get(name) || []), id]);
-    }
-    const links = new Map(); // node id -> [{to, label}], both directions
-    for (const e of S.graph.edges) {
-      const a = String(e.source);
-      const b = String(e.target);
-      const label = Grudge.prettifyLabel(e.label);
-      links.set(a, [...(links.get(a) || []), { to: b, label }]);
-      links.set(b, [...(links.get(b) || []), { to: a, label }]);
-    }
-
-    // The tie between two characters, read off the graph: a direct edge if there is one,
-    // otherwise the shortest route through shared nodes such as a family.
-    function tie(from, to) {
-      const goals = new Set(idsOf.get(to) || []);
-      let trails = (idsOf.get(from) || []).map((id) => ({ id, parts: [] }));
-      const seen = new Set(trails.map((t) => t.id));
-      for (let depth = 0; depth < 3 && trails.length; depth++) {
-        const found = [];
-        const next = [];
-        for (const trail of trails) {
-          for (const link of links.get(trail.id) || []) {
-            if (goals.has(link.to)) {
-              found.push([...trail.parts, link.label]);
-            } else if (!seen.has(link.to) && !nameOf.has(link.to) && kindOf.get(link.to) !== "event") {
-              seen.add(link.to);
-              next.push({ id: link.to, parts: [...trail.parts, link.label, labelOf.get(link.to)] });
-            }
-          }
-        }
-        if (found.length) {
-          const parts = depth === 0 ? found.flat() : found[0];
-          return [...new Set(parts.filter(Boolean))].slice(0, 3).join(" · ");
-        }
-        trails = next;
+  function paintTally() {
+    const t = state && state.trial;
+    const open = Boolean(t) && t.phase === "voting";
+    $("tally").hidden = !open;
+    const tally = (t && t.tally) || { guilty: 0, not_guilty: 0 };
+    for (const [id, n] of [["n-g", tally.guilty], ["n-n", tally.not_guilty]]) {
+      if ($(id).textContent !== String(n)) {
+        $(id).textContent = n;
+        if (open && !still.matches) retrigger($(id), "bump", 400);
       }
-      return "";
     }
-
-    const done = S.turn && S.turn.status === "done" ? S.turn : null;
-    let chain = [];
-    for (const id of S.graph.highlight || []) {
-      const name = nameOf.get(String(id));
-      if (name && name !== chain[chain.length - 1]) chain.push(name);
-    }
-    // A path that does not end at whoever just spoke belongs to an older reaction.
-    if (done && chain.length && !same(chain[chain.length - 1], done.character)) chain = [];
-    if (chain.length > 1) {
-      return chain.slice(1).map((to, i) => ({ from: chain[i], to, label: tie(chain[i], to) }));
-    }
-
-    // No hop between characters: if the reaction still cited memories, they were its own.
-    const who = done ? findCharacter(done.character) : null;
-    const cited = done && Array.isArray(done.decision.memories_used) ? done.decision.memories_used.length : 0;
-    return who && cited ? [{ from: who.name, to: who.name, label: "" }] : [];
+    const byPrecedent = t && t.decided_by === "precedent";
+    cast.setVotes(byPrecedent ? 0 : tally.guilty, byPrecedent ? 0 : tally.not_guilty);
+    cast.defendant.dataset.sweat = t ? Math.min(6, tally.guilty) : 0;
   }
 
-  // Plays the arcs for the last reaction, once per reaction, and frames whoever is on the path.
-  function updateGossip() {
-    if (!town3d) return;
-    const waiting = S.turn && S.turn.status !== "done";
-    const hops = waiting ? [] : gossipHops();
-    const sig = JSON.stringify(hops) + (S.turn ? S.turn.startedAt : "");
-    if (sig === gossipSig) return;
-    gossipSig = sig;
-    town3d.setGossip(hops);
-    const onPath = [...new Set(hops.flatMap((hop) => [hop.from, hop.to]))];
-    if (onPath.length > 1) town3d.focus(onPath);
-  }
+  // ---------- the record shelf ----------
+  const roomCases = () => ((state && state.cases) || []).filter((c) => c.source === "room");
+  const sampleCases = () => ((state && state.cases) || []).filter((c) => c.source !== "room");
 
-  // Tells the 3D town which part of the window the panels leave uncovered, so it frames itself there.
-  function measureStage() {
-    if (!town3d) return;
-    const stage = $("stage").getBoundingClientRect();
-    const open = [$("graph-panel"), $("aldous-panel")].find((panel) => !panel.hidden);
-    const top = $("btn-overview").getBoundingClientRect().bottom; // below the row of stage buttons
-    const floor = (open || $("town")).getBoundingClientRect().top;
-    town3d.setFreeRect({ x: stage.left, y: top, w: stage.width, h: floor - top });
-  }
-
-  // Three.js comes from a CDN through the import map in index.html. If it cannot load (offline,
-  // blocked, no WebGL) the roster, the chat and the 2D graph still run the whole town.
-  async function loadScene() {
-    const note = $("scene-note");
-    const slow = setTimeout(() => {
-      note.textContent = "Still fetching the 3D town from the CDN… everything else already works.";
-      note.hidden = false;
-    }, 8000);
-    try {
-      const { createTownScene } = await import("./scene.js");
-      town3d = createTownScene($("scene"), $("scene-labels"), { onSelect: selectCharacter });
-      document.body.classList.add("has-3d");
-      note.hidden = true;
-      measureStage();
-      syncScene();
-      updateGossip();
-    } catch (err) {
-      console.error(err);
-      note.textContent =
-        "The 3D town could not load (Three.js comes from a CDN and needs WebGL). Everything else still works: pick a townsperson below.";
-      note.hidden = false;
-      setGraphOpen(true);
-    } finally {
-      clearTimeout(slow);
-    }
-  }
-
-  // ---------- data ----------
-
-  function applyState(data) {
-    S.characters = Array.isArray(data.characters) ? data.characters : [];
-    S.events = Array.isArray(data.events) ? data.events : [];
-    if (!S.selected || !findCharacter(S.selected)) {
-      S.selected = S.characters.length ? S.characters[0].name : null;
-    }
-    if (S.awaitingEventId != null && S.events.some((ev) => same(ev.id, S.awaitingEventId))) {
-      S.awaitingEventId = null;
-    }
-
-    const nextEventSig = JSON.stringify(S.events.map((ev) => [ev.id, ev.status]));
-    const eventsChanged = nextEventSig !== eventSig;
-    eventSig = nextEventSig;
-
-    const nextStateSig = JSON.stringify(S.characters) + nextEventSig + S.selected;
-    if (nextStateSig !== stateSig) {
-      stateSig = nextStateSig;
-      renderTown();
-      renderAction();
-      renderLog();
-      if (S.turn && S.turn.status === "done") renderResponse();
-      if (graphView) graphView.setData(S.graph, S.characters);
-    }
-    return eventsChanged;
-  }
-
-  function applyGraph(data) {
-    S.graph = {
-      nodes: Array.isArray(data && data.nodes) ? data.nodes : [],
-      edges: Array.isArray(data && data.edges) ? data.edges : [],
-      highlight: Array.isArray(data && data.highlight) ? data.highlight : [],
+  function paintShelf() {
+    const key = JSON.stringify(state.cases);
+    if (shelf.dataset.key === key) return;
+    const known = new Set([...shelf.querySelectorAll("[data-n]")].map((n) => n.dataset.n));
+    const first = !shelf.dataset.key;
+    shelf.dataset.key = key;
+    const row = (title, cases, cls) => {
+      const r = el("div", `plank ${cls}`);
+      const books = el("div", "books");
+      for (const c of cases) {
+        const b = el("button", `book ${c.status}`, c.number);
+        b.type = "button";
+        b.dataset.n = c.number;
+        b.title = `${caseName(c)}: ${c.verdict}`;
+        b.setAttribute("aria-label", `Case ${c.number}, ${caseName(c)}, ${c.verdict}`);
+        if (!first && !known.has(String(c.number))) b.classList.add("new");
+        b.addEventListener("click", () => openCase(c.number));
+        books.append(b);
+      }
+      if (!cases.length) books.append(el("span", "bare", "empty"));
+      r.append(books, el("small", "", title));
+      return r;
     };
-    renderGraph();
-    renderLog();
+    shelf.replaceChildren(row("This room's cases", roomCases(), "room"), row("Sample cases", sampleCases(), "sample"));
+    if ($("sheet").open && sheetKind === "cases") openCases();
   }
 
-  function setConnection(kind, text) {
-    const pill = $("conn");
-    pill.className = `conn conn-${kind}`;
-    pill.textContent = text;
-  }
-
-  // Pulls state, and the graph too when asked or when the remembered events changed.
-  async function refresh(opts) {
-    const wantGraph = Boolean(opts && opts.graph);
-    try {
-      const eventsChanged = applyState(await S.client.state());
-      if (S.bootError) {
-        S.bootError = null;
-        stateSig = "";
-        renderTown();
-      }
-      if (wantGraph || eventsChanged) applyGraph(await S.client.graph());
-      setConnection(S.mode === "mock" ? "mock" : "live", S.mode === "mock" ? "mock data" : "live · Cognee memory");
-    } catch (err) {
-      S.bootError = S.characters.length ? null : err;
-      setConnection("error", "API error");
-      console.error(err);
-      if (!S.characters.length) renderTown();
-    }
-  }
-
-  function settling() {
-    return S.awaitingEventId != null || S.events.some((ev) => String(ev.status).toLowerCase() !== "stored");
-  }
-
-  // Polls only while an event is still pending or cognifying, so an idle page makes no requests.
-  function schedulePoll() {
-    clearTimeout(pollTimer);
-    if (!settling() || pollCount >= POLL_LIMIT) return;
-    pollTimer = setTimeout(async () => {
-      pollCount += 1;
-      await refresh();
-      schedulePoll();
-    }, POLL_MS);
-  }
-
-  async function act(character, action) {
-    const text = String(action || "").trim();
-    if (S.busy || !character || !text) return;
-
-    S.busy = true;
-    S.selected = character;
-    S.turn = { character, action: text, status: "thinking", startedAt: Date.now() };
-    renderTown();
-    renderAction();
-    renderResponse();
-    updateGossip(); // clears the arcs of the previous reaction
-    if (town3d) town3d.focus([character]);
-
-    try {
-      const result = await S.client.act(character, text);
-      const decision = result && result.decision;
-      if (!decision || typeof decision !== "object") throw new Error("The reply had no decision in it.");
-      S.turn = { ...S.turn, status: "done", decision };
-      if (result.event_id != null) {
-        S.freshEventId = result.event_id;
-        S.awaitingEventId = result.event_id;
-      }
-      $("action-text").value = "";
-    } catch (err) {
-      S.turn = { ...S.turn, status: "error", error: err && err.message ? err.message : String(err) };
-    }
-
-    S.busy = false;
-    stateSig = "";
-    renderTown();
-    renderAction();
-    renderResponse();
-    $("action-text").focus();
-    await refresh({ graph: true });
-    pollCount = 0;
-    schedulePoll();
-  }
-
-  async function resetTown() {
-    const button = $("btn-reset");
-    if (S.busy || !S.client) return;
-    if (!button.classList.contains("is-armed")) {
-      button.classList.add("is-armed");
-      button.textContent = "Press again to wipe";
-      resetArmTimer = setTimeout(disarmReset, 3500);
+  // ---------- server up, down, restarted ----------
+  let restarted = null;
+  function paintNotice(message) {
+    const n = $("notice");
+    if (down) {
+      n.className = "bad";
+      n.textContent = `${down.message} Trying again. ${Math.floor((Date.now() - down.since) / 1000)} s`;
+      n.hidden = false;
       return;
     }
-    clearTimeout(resetArmTimer);
-    button.disabled = true;
-    button.textContent = "Resetting…";
-    S.busy = true;
-    renderAction();
-    try {
-      await S.client.reset();
-      S.turn = null;
-      S.freshEventId = null;
-      S.awaitingEventId = null;
-      renderResponse();
-      if (town3d) town3d.focus([]);
-    } catch (err) {
-      S.turn = { character: S.selected || "The town", action: "Reset town", status: "error", error: err.message };
-      renderResponse();
+    if (message) {
+      n.className = message.bad ? "bad" : "good";
+      n.textContent = message.text;
+      n.hidden = false;
+      clearTimeout(restarted);
+      restarted = setTimeout(() => { if (!down) n.hidden = true; }, message.bad ? 9000 : 14000);
+    } else if (n.className === "bad") n.hidden = true;
+  }
+  const complain = (err) => paintNotice({ bad: true, text: err.message });
+
+  async function lightsBack() {
+    stage.dataset.power = "off";
+    await pause(1100);
+    if (down) return;
+    stage.dataset.power = "on";
+    if (!still.matches) retrigger($("dark"), "flicker", 1300);
+    const n = roomCases().filter((c) => c.status === "entered").length;
+    paintNotice({ text: `The server restarted. ${n === 0 ? "This room has no cases on the record yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room still on the record.`}` });
+    retrigger(shelf, "proud", 6000);
+  }
+
+  function reset(id) {
+    gen++;
+    skip();
+    show = blank();
+    show.id = id;
+    queue = Promise.resolve();
+    $("relief").hidden = true;
+    for (const a of Object.values(cast)) if (a.classList) a.classList.remove("speaking", "relieved", "searching");
+    for (const i of ["pros", "def", "judge", "holding", "verdict", "path"]) {
+      $(i).replaceChildren();
+      $(i).classList.remove("wait");
+      delete $(i).dataset.state;
     }
-    S.busy = false;
-    disarmReset();
-    stateSig = "";
-    await refresh({ graph: true });
-    renderAction();
-    pollCount = 0;
-    schedulePoll();
   }
 
-  function disarmReset() {
-    const button = $("btn-reset");
-    button.classList.remove("is-armed");
-    button.textContent = "Reset town";
+  function enqueue(key, work) {
+    if (show.queued[key]) return;
+    show.queued[key] = true;
+    const g = gen;
+    const instant = fresh;
+    queue = queue.then(async () => {
+      if (g !== gen) return;
+      await work(instant, g);
+      if (g === gen) { show.done[key] = show.done[key] || true; layout(); }
+    }).catch((err) => console.error(err));
   }
 
-  // ---------- boot ----------
+  function apply(next) {
+    const before = state;
+    state = next;
+    const t = next.trial;
+    const seen = sessionStorage.getItem("court.started");
+    const isRestart = Boolean(seen) && seen !== String(next.started_at);
+    sessionStorage.setItem("court.started", String(next.started_at));
+    if ((t ? t.id : null) !== show.id || !before) reset(t ? t.id : null);
+    if (t) {
+      const byPrecedent = t.decided_by === "precedent" || (t.ruling && t.ruling.decided_by === "precedent");
+      for (const k of ["prosecution", "defense", "instructions"]) {
+        // With a precedent, the judge's words belong to the ruling itself.
+        if (k === "instructions" && (byPrecedent || !(t.prosecution || t.defense))) continue;
+        if (t[k]) {
+          const speech = t[k];
+          enqueue(k, async (instant, g) => { layout(); await speak(k, speech, instant, g); });
+        }
+      }
+      if (t.ruling) enqueue("ruling", rule);
+      if (show.done.ruling && t.ruling) {
+        const key = JSON.stringify([t.ruling, t.issue, t.seconds]);
+        if (key !== show.done.ruling) { show.done.ruling = key; paintVerdict(t); paintHolding(t); }
+      }
+    }
+    paintHead();
+    paintShelf();
+    paintTally();
+    layout();
+    if (isRestart) lightsBack();
+    else if (!down) stage.dataset.power = "on";
+    fresh = false;
+  }
 
-  function wire() {
-    $("action-form").addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      act(S.selected, $("action-text").value);
+  let polling = false;
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    try {
+      const next = await api.state();
+      down = null;
+      paintNotice();
+      apply(next);
+    } catch (err) {
+      if (!down) down = { since: Date.now() };
+      down.message = err.message;
+      if (err.unreachable) stage.dataset.power = "off"; // the server is down, so the lights are too
+      paintNotice();
+    } finally {
+      polling = false;
+    }
+  }
+  setInterval(poll, POLL_MS);
+
+  // ---------- the dialog ----------
+  const sheet = $("sheet");
+  let sheetKind = null;
+  let graph = null;
+  function openSheet(kind, title, ...body) {
+    if (graph) { graph.stop(); graph = null; }
+    sheetKind = kind;
+    sheet.dataset.kind = kind;
+    $("sheet-title").textContent = title;
+    $("sheet-body").replaceChildren(...body);
+    if (!sheet.open) sheet.showModal();
+    $("sheet-body").scrollTop = 0;
+  }
+  sheet.addEventListener("close", () => { if (graph) graph.stop(); graph = null; sheetKind = null; });
+  $("sheet-close").addEventListener("click", () => sheet.close());
+  sheet.addEventListener("click", (ev) => { if (ev.target === sheet) sheet.close(); });
+
+  function waitingLine(text) {
+    const t0 = Date.now();
+    const p = el("p", "waiting", `${text} 0 s`);
+    const timer = setInterval(() => {
+      if (!p.isConnected && Date.now() - t0 > 1500) clearInterval(timer);
+      else p.textContent = `${text} ${Math.floor((Date.now() - t0) / 1000)} s`;
+    }, 1000);
+    return p;
+  }
+
+  // Runs one request against a button and a status line. Returns null on failure.
+  async function attempt(buttons, status, text, work) {
+    buttons.forEach((b) => { b.disabled = true; });
+    status.replaceChildren(waitingLine(text));
+    try {
+      const out = await work();
+      status.replaceChildren();
+      return out;
+    } catch (err) {
+      status.replaceChildren(el("p", "bad", err.message));
+      return null;
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  async function openDocket() {
+    const status = el("div");
+    const list = el("ul", "rows");
+    openSheet("docket", "The docket: pick a commit to put on trial", status, list);
+    const data = await attempt([], status, "Reading the commits.", api.docket);
+    if (!data) return;
+    const commits = data.commits || [];
+    if (!commits.length) { status.replaceChildren(el("p", "", "There are no commits to try.")); return; }
+    const buttons = [];
+    for (const c of commits) {
+      const li = el("li");
+      const what = el("div");
+      const when = new Date(c.date);
+      what.append(el("strong", "", c.subject), el("span", "dim", [c.sha.slice(0, 7), c.author,
+        Number.isNaN(when.getTime()) ? c.date : when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+        c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"].join("  ·  ")));
+      const b = el("button", "primary", "Arraign");
+      b.type = "button";
+      b.setAttribute("aria-label", `Arraign ${c.subject}`);
+      buttons.push(b);
+      b.addEventListener("click", async () => {
+        $("sheet-body").scrollTop = 0;
+        const trial = await attempt(buttons, status, "Opening the trial.", () => api.arraign(c.sha));
+        if (!trial) return;
+        sheet.close();
+        poll();
+      });
+      li.append(what, b);
+      list.append(li);
+    }
+  }
+
+  function caseRow(c) {
+    const li = el("li");
+    const b = el("button", "case-row");
+    b.type = "button";
+    const vote = c.decided_by === "precedent" ? "by precedent" : `${c.guilty} to ${c.not_guilty}`;
+    const mid = el("span", "mid");
+    mid.append(el("strong", "", caseName(c)), el("span", "dim", c.statute));
+    const right = el("span", `result ${c.verdict === "GUILTY" ? "g" : "n"}`, `${c.verdict}, ${vote}`);
+    b.append(el("span", "num", c.number), mid, right);
+    if (c.status !== "entered") b.append(el("span", `status ${c.status}`, STATUS[c.status] || c.status));
+    b.addEventListener("click", () => openCase(c.number));
+    li.append(b);
+    return li;
+  }
+  const STATUS = { entering: "Being entered", overruled: "Overruled", failed: "Not saved", entered: "On the record" };
+
+  function openCases() {
+    const group = (title, cases, cls, empty) => {
+      const s = el("section", `group ${cls}`);
+      const ul = el("ul", "rows");
+      cases.forEach((c) => ul.append(caseRow(c)));
+      s.append(el("h3", "", title), cases.length ? ul : el("p", "dim", empty));
+      return s;
+    };
+    openSheet("cases", "Past cases",
+      group("Decided by this room", roomCases().reverse(), "room", "This room has not decided a case yet."),
+      group("Sample cases, loaded for the demo", sampleCases(), "sample", "No sample cases are loaded."));
+  }
+
+  function openCase(number) {
+    const c = ((state && state.cases) || []).find((x) => x.number === number);
+    if (!c) return openCases();
+    const facts = el("dl", "facts");
+    const fact = (k, v) => { if (v) facts.append(el("dt", "", k), el("dd", "", v)); };
+    fact("Verdict", c.verdict);
+    fact("Decided", c.decided_by === "precedent" ? "By the judge, following precedent" : `${c.guilty} guilty to ${c.not_guilty} not guilty`);
+    if (c.cites && c.cites.length) fact("Follows", c.cites.map((n) => `Case ${n}`).join(", "));
+    fact("Rule", c.statute);
+    if (c.title && c.title !== caseName(c)) fact("Commit", c.title);
+    fact("Holding", c.holding);
+    fact("Sentence", c.sentence);
+    fact("Source", c.source === "room" ? "Decided in this room" : "Sample case");
+    fact("Status", STATUS[c.status] || c.status);
+
+    const status = el("div");
+    const reason = el("textarea");
+    reason.rows = 2;
+    reason.maxLength = 500;
+    reason.id = "reason";
+    const label = el("label", "", "Why should this case be overturned?");
+    label.htmlFor = "reason";
+    const appeal = el("button", "primary", "Appeal");
+    const expunge = el("button", "danger", "Expunge");
+    const back = el("button", "", "All cases");
+    for (const b of [appeal, expunge, back]) b.type = "button";
+    back.addEventListener("click", openCases);
+    appeal.addEventListener("click", async () => {
+      if (!reason.value.trim()) { status.replaceChildren(el("p", "bad", "Give a reason first.")); reason.focus(); return; }
+      const out = await attempt([appeal, expunge], status, "Hearing the appeal.", () => api.appeal(number, reason.value.trim()));
+      if (!out) return;
+      await poll();
+      if (sheetKind === "case") openCase(number);
     });
-    $("action-text").addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+    let sure = false;
+    expunge.addEventListener("click", async () => {
+      if (!sure) { sure = true; expunge.textContent = "Press again to erase it for good"; return; }
+      sure = false;
+      expunge.textContent = "Expunge";
+      const out = await attempt([appeal, expunge], status, "Removing the record.", () => api.expunge(number));
+      if (!out) return;
+      await poll();
+      if (sheetKind === "case") openCases();
+    });
+    const row = el("div", "actions");
+    row.append(appeal, expunge, back);
+    if (c.status === "overruled") appeal.hidden = label.hidden = reason.hidden = true;
+    openSheet("case", `Case ${c.number}: ${caseName(c)}`, facts, label, reason, row, status);
+  }
+
+  function openQuote(c) {
+    openSheet("quote", c.label, el("p", "dim", { statute: "From the court's rules", case: "From the record of past cases", evidence: "From the evidence" }[c.kind] || ""),
+      el("blockquote", "", c.quote || "No quoted text came with this citation."));
+  }
+
+  function speechBody(speech) {
+    const d = el("div", "full");
+    d.append(el("p", "long", speech.text));
+    (speech.citations || []).forEach((c) => d.append(chip(c)));
+    return d;
+  }
+  function openSpeech(title, speech) { openSheet("speech", title, speechBody(speech)); }
+  function openArguments(t) {
+    const two = el("div", "two");
+    for (const [title, s] of [["Prosecution", t.prosecution], ["Defense", t.defense]]) {
+      const d = el("section");
+      d.append(el("h3", "", title), s ? speechBody(s) : el("p", "dim", "No argument was made."));
+      two.append(d);
+    }
+    openSheet("arguments", "The arguments", two);
+  }
+
+  async function openGraph() {
+    const status = el("div");
+    const canvas = el("canvas");
+    const legend = el("p", "legend");
+    for (const k of Object.values(Court.graphKinds)) {
+      const s = el("span", "", k.name);
+      const dot = el("i");
+      dot.style.background = k.color;
+      s.prepend(dot);
+      legend.append(s);
+    }
+    openSheet("graph", "What the court remembers", status, canvas, legend);
+    const data = await attempt([], status, "Reading the graph.", api.graph);
+    if (!data || sheetKind !== "graph") return;
+    if (!(data.nodes || []).length) { status.replaceChildren(el("p", "", "The memory graph is empty.")); return; }
+    const t = state && state.trial;
+    const cited = [...(data.highlight || [])];
+    if (t) for (const s of [t.prosecution, t.defense, t.instructions]) ((s && s.citations) || []).forEach((c) => { if (c.node_id) cited.push(c.node_id); });
+    graph = Court.drawGraph(canvas, data, cited, (t && t.path) || []);
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `Graph of ${data.nodes.length} remembered items, ${graph.litCount} of them cited in this trial`);
+    legend.prepend(el("b", "", graph.litCount ? `Lit: the ${graph.litCount} items cited in this trial` : "Nothing cited yet"));
+  }
+
+  let clerkNodes = null; // kept, so an answer survives closing the dialog
+  function openClerk() {
+    if (!clerkNodes) {
+      const form = el("form", "ask");
+      const input = el("input");
+      input.maxLength = 500;
+      input.required = true;
+      input.placeholder = "How was this court built?";
+      input.setAttribute("aria-label", "Your question for the clerk");
+      const ask = el("button", "primary", "Ask");
+      const status = el("div");
+      const answer = el("div");
+      form.append(input, ask);
+      form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        act(S.selected, $("action-text").value);
-      }
-    });
-    $("btn-refresh").addEventListener("click", () => {
-      if (!S.client) return;
-      pollCount = 0;
-      refresh({ graph: true }).then(schedulePoll);
-    });
-    $("btn-reset").addEventListener("click", resetTown);
-    $("btn-graph").addEventListener("click", () => setGraphOpen($("graph-panel").hidden));
-    $("btn-aldous").addEventListener("click", () => setAldousOpen($("aldous-panel").hidden));
-    $("aldous-form").addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      askAldous();
-    });
-    $("aldous-question").addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
-        ev.preventDefault();
-        askAldous();
-      }
-    });
-    $("btn-overview").addEventListener("click", () => town3d && town3d.focus([]));
-    const watcher = new ResizeObserver(measureStage);
-    watcher.observe($("stage"));
-    watcher.observe($("town"));
+        const q = input.value.trim();
+        if (!q) return;
+        answer.replaceChildren();
+        const out = await attempt([ask], status, "The clerk is looking it up.", () => api.clerk(q));
+        if (!out) return;
+        answer.append(el("p", "long", out.answer || "The clerk found nothing on record."));
+        if (out.checkpoint_id) answer.append(el("p", "", `Checkpoint ${out.checkpoint_id}`));
+        if ((out.sources || []).length) answer.append(el("p", "dim", `Sources: ${out.sources.join(", ")}`));
+      });
+      clerkNodes = [form, status, answer];
+    }
+    openSheet("clerk", "Ask the clerk", ...clerkNodes);
+    clerkNodes[0].querySelector("input").focus();
   }
 
-  async function boot() {
-    wire();
-    graphView = Grudge.createGraph($("graph"), $("graph-tip"));
-    loadScene(); // not awaited: the panels work while Three.js is still on its way
-    renderTown();
-    renderAction();
-    renderResponse();
-    renderLog();
-    renderAldous();
-
-    let conn;
+  $("open-docket").addEventListener("click", openDocket);
+  $("open-cases").addEventListener("click", openCases);
+  $("open-graph").addEventListener("click", openGraph);
+  $("open-clerk").addEventListener("click", openClerk);
+  $("close-vote").addEventListener("click", async (ev) => {
+    ev.target.disabled = true;
     try {
-      conn = await Grudge.connect();
+      await api.close();
+      await poll();
     } catch (err) {
-      S.bootError = err;
-      setConnection("error", "failed to start");
-      renderTown();
-      return;
+      complain(err);
+    } finally {
+      ev.target.disabled = false;
     }
+  });
 
-    S.client = conn.client;
-    S.mode = conn.mode;
-    renderAldous(); // the Ask button waits for a client
-    if (conn.mode === "mock") {
-      document.body.classList.add("is-mock");
-      $("mock-banner").hidden = false;
-      $("scene-mock").hidden = false;
-      $("mock-reason").textContent = `${conn.reason} · fake responses from mock.js, not Cognee`;
+  const vote = new URL("vote.html", window.location.href);
+  if (Court.isMock) vote.search = "?mock=1";
+  $("phone-link").href = vote.href;
+  $("vote-url").textContent = ["localhost", "127.0.0.1"].includes(vote.hostname)
+    ? "Phones cannot open localhost. Use this computer's network address."
+    : `Vote on your phone: ${vote.host}${vote.pathname}`;
+
+  // ---------- intro ----------
+  const CAPTIONS = [
+    ["Justice Jensen loves one thing: building.", 2600],
+    ["But everyone wants something. Chips. Keynotes. Approvals. Last night at 3 AM, Justice Jensen got caught approving 40 agent commits without reading one.", 5200],
+    ["So tonight the room judges too. The court remembers every verdict, so nobody has to carry it alone.", 3800],
+  ];
+  async function intro() {
+    if (sessionStorage.getItem("court.intro")) return;
+    sessionStorage.setItem("court.intro", "1");
+    let over = false;
+    const end = () => { over = true; $("intro").hidden = true; stage.classList.remove("in-intro"); skip(); };
+    $("intro-skip").onclick = end;
+    const esc = (ev) => { if (ev.key === "Escape") end(); };
+    document.addEventListener("keydown", esc);
+    $("intro").hidden = false;
+    stage.classList.add("in-intro");
+    for (const [text, ms] of CAPTIONS) {
+      if (over) break;
+      $("intro-text").textContent = text;
+      if (!still.matches) retrigger($("intro-text"), "rise", 500);
+      // Reading time applies with reduced motion too, so this does not use pause().
+      await new Promise((done) => {
+        const t = setTimeout(finish, ms);
+        function finish() { clearTimeout(t); skips.delete(finish); done(); }
+        skips.add(finish);
+      });
     }
-    if (conn.error) {
-      S.bootError = conn.error;
-      setConnection("error", "API error");
-      renderTown();
-      return;
-    }
-    if (conn.state) applyState(conn.state);
-    await refresh({ graph: true });
-    schedulePoll();
+    document.removeEventListener("keydown", esc);
+    if (!over) end();
   }
 
-  boot();
+  // ---------- start ----------
+  async function start() {
+    if (Court.isMock) {
+      await new Promise((ok, bad) => {
+        const s = document.createElement("script");
+        s.src = "mock.js";
+        s.onload = ok;
+        s.onerror = bad;
+        document.head.append(s);
+      });
+      $("mock").hidden = false;
+      $("mock-restart").addEventListener("click", () => { Court.mock.restart(); poll(); });
+    }
+    layout();
+    await poll();
+    if (!state || !state.trial) intro();
+  }
+  start();
 })();

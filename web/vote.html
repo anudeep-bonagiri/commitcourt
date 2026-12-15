@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Vote: Commit Court</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vote.css">
+</head>
+<body>
+<p id="mock" hidden>MOCK: invented data, no server</p>
+<main>
+  <p id="label">Commit Court</p>
+  <h1 id="subject">Opening the court</h1>
+  <p id="meta"></p>
+  <div id="who"></div>
+  <p id="status" role="status"></p>
+  <div id="buttons" hidden>
+    <button id="guilty" type="button" aria-pressed="false">Guilty</button>
+    <button id="not-guilty" type="button" aria-pressed="false">Not guilty</button>
+  </div>
+</main>
+<script src="api.js"></script>
+<script src="cast.js"></script>
+<script src="vote.js"></script>
+</body>
+</html>

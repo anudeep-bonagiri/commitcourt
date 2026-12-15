@@ -1,0 +1,324 @@
+// The room and everyone in it, drawn in code. Coordinates are stage pixels on a
+// 1440 x 900 stage; the wall, floor and pews run past it so wider screens fill.
+(function () {
+  "use strict";
+
+  const Court = (window.Court = window.Court || {});
+  const NS = "http://www.w3.org/2000/svg";
+  const INK = "#17110d";
+
+  function svg(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  const rect = (p, x, y, w, h, fill, rx) => svg("rect", { x, y, width: w, height: h, fill, rx: rx || 0 }, p);
+  const line = (p, d, stroke, width) =>
+    svg("path", { d, fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" }, p);
+
+  // One creature on a 96 x 84 grid: body, two stubby arms, four legs, square eyes.
+  Court.creature = function creature(kind, color) {
+    const root = svg("svg", { viewBox: "0 0 96 84", class: `creature ${kind}`, "aria-hidden": "true" });
+    const suit = { prosecutor: "#1a1a1a", judge: "#1d1a22" }[kind] || color;
+    const legs = svg("g", { class: "legs" }, root);
+    for (const x of [20, 33, 55, 68]) rect(legs, x, 54, 8, 18, suit);
+    const body = svg("g", { class: "body" }, root);
+    const armL = svg("g", { class: "arm arm-l" }, body);
+    rect(armL, 4, 28, 14, 12, suit);
+    const armR = svg("g", { class: "arm arm-r" }, body);
+    rect(armR, 78, 28, 14, 12, suit);
+    rect(body, 16, 8, 64, 48, color);
+
+    if (kind === "prosecutor") {
+      rect(body, 16, 36, 64, 20, suit);
+      svg("circle", { cx: 48, cy: 46, r: 6.5, fill: "none", stroke: "#fff", "stroke-width": 2.6 }, body);
+      line(body, "M41.5 53 L54.5 39", "#fff", 2.6);
+    }
+    if (kind === "defense") {
+      svg("path", { d: "M44 38h8l-2 5 3 9-5 4-5-4 3-9z", fill: "#f6d365" }, body);
+    }
+    if (kind === "judge") {
+      rect(body, 16, 32, 64, 24, suit); // the robe
+      rect(body, 16, 32, 26, 24, "#0c0c0f"); // the leather jacket, open over it
+      rect(body, 54, 32, 26, 24, "#0c0c0f");
+      svg("path", { d: "M34 32h10v15zM62 32H52v15z", fill: "#2c2c33" }, body);
+      const shine = svg("g", { class: "shine" }, body);
+      line(shine, "M21 36v14M76 36v9", "#b9c0cc", 2.6);
+      line(shine, "M27 36v6M70 46v6", "#6d7380", 2.2);
+      rect(body, 14, 2, 68, 9, "#d5d9de"); // silver hair
+      rect(body, 14, 8, 7, 11, "#d5d9de");
+      rect(body, 75, 8, 7, 11, "#d5d9de");
+      rect(body, 30, 0, 36, 4, "#eceff2");
+    }
+    if (kind === "clerk") {
+      rect(body, 26, 2, 44, 7, "#33423a");
+      rect(body, 18, 8, 60, 4, "#33423a");
+    }
+    if (kind !== "back") {
+      const eyes = svg("g", { class: "eyes" }, body);
+      rect(eyes, 30, 19, 7, 12, INK);
+      rect(eyes, 59, 19, 7, 12, INK);
+    }
+    if (kind === "judge") {
+      for (const x of [25, 54]) svg("rect", { x, y: 16, width: 17, height: 18, rx: 3, fill: "none", stroke: INK, "stroke-width": 2.6 }, body);
+      line(body, "M42 23h12", INK, 2.6);
+      const sparks = svg("g", { class: "sparks" }, root);
+      [[8, 30], [88, 38], [24, 50], [72, 54], [48, 2]].forEach(([x, y]) =>
+        svg("path", { d: `M${x} ${y - 7}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z`, fill: "#fff3c4", class: "spark" }, sparks));
+    }
+    // A few regulars in the pews.
+    if (kind === "vest") {
+      rect(body, 16, 32, 24, 24, "#5c7486");
+      rect(body, 56, 32, 24, 24, "#5c7486");
+    }
+    if (kind === "hoodie") {
+      svg("path", { d: "M10 34V12Q10 2 22 2H74Q86 2 86 12V34H78V14H18V34z", fill: "#4d5a52" }, body);
+      rect(body, 16, 36, 64, 20, "#4d5a52");
+    }
+    if (kind === "matcha" || kind === "hoodie") {
+      if (kind === "matcha") {
+        rect(root, 80, 20, 14, 20, "#f3f7ec", 2);
+        rect(root, 80, 26, 14, 11, "#8fb35a");
+      } else {
+        rect(root, 22, 40, 52, 30, "#c9d1d4", 3);
+        rect(root, 45, 52, 6, 6, "#8b979c");
+      }
+    }
+    if (kind === "dog") {
+      rect(body, 10, 4, 14, 26, "#7a5230", 3);
+      rect(body, 72, 4, 14, 26, "#7a5230", 3);
+      rect(body, 38, 28, 20, 13, "#f6e7cd", 3);
+      rect(body, 43, 28, 10, 6, INK, 2);
+      rect(body, 16, 42, 64, 14, "#f5f2ec");
+      svg("text", { x: 48, y: 53, "font-size": 10, "font-weight": 800, "text-anchor": "middle", fill: INK }, body).textContent = "SHIP IT";
+    }
+    if (kind === "defendant") {
+      const sweat = svg("g", { class: "sweat" }, root);
+      [[24, 8], [70, 6], [14, 18], [80, 20], [40, 4], [56, 4]].forEach(([x, y]) =>
+        svg("path", { d: `M${x} ${y}l4 7a4.4 4.4 0 1 1-8 0z`, fill: "#7cc7ea", class: "drop" }, sweat));
+    }
+    return root;
+  };
+
+  const WOOD = {
+    wall: "#a6713f", panel: "#95622f", panelEdge: "#7c4f25", pilaster: "#ba8450", trim: "#6a421f",
+    bench: "#7a4b24", benchTop: "#96602f", benchPanel: "#69401d", floor: "#cfa671", board: "#bd9460",
+    rail: "#83522a", pew: "#3c2413", pewTop: "#553519", brass: "#e3b34c",
+  };
+
+  // An svg layer placed on the stage, with its shapes in stage coordinates.
+  function layer(stage, x, y, w, h, cls) {
+    const s = svg("svg", { viewBox: `${x} ${y} ${w} ${h}`, class: `piece ${cls || ""}`, "aria-hidden": "true" });
+    Object.assign(s.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    stage.appendChild(s);
+    return s;
+  }
+
+  function panelled(p, x, y, w, h, n, fill, inner) {
+    rect(p, x, y, w, h, fill);
+    const step = w / n;
+    for (let i = 0; i < n; i++) rect(p, x + i * step + 9, y + 12, step - 18, h - 24, inner, 2);
+  }
+
+  function scales(p, cx, cy, color) {
+    line(p, `M${cx} ${cy - 34}V${cy + 30}M${cx - 20} ${cy + 32}H${cx + 20}M${cx - 34} ${cy - 22}L${cx + 34} ${cy - 22}`, color, 5);
+    for (const s of [-34, 34]) {
+      line(p, `M${cx + s} ${cy - 22}l-14 26h28z`, color, 3);
+      svg("path", { d: `M${cx + s - 16} ${cy + 4}h32a16 12 0 0 1-32 0z`, fill: color }, p);
+    }
+  }
+
+  // A tall window on the bay: the bridge, fog in front of it, one empty car.
+  function bayWindow(p, x, y, side) {
+    const w = 162, h = 206;
+    rect(p, x - 6, y - 6, w + 12, h + 12, WOOD.trim, 3);
+    const v = svg("svg", { x, y, width: w, height: h, viewBox: `${side * w} 0 ${w} ${h}` }, p);
+    rect(v, 0, 0, w * 2, h, "#b9d3dc");
+    svg("path", { d: "M0 128Q60 92 120 120T240 108T324 124V206H0z", fill: "#8fb0a4" }, v);
+    rect(v, 0, 160, w * 2, 46, "#7ba3b5");
+    const red = "#c8472f";
+    line(v, "M-40 30Q10 150 62 34Q162 190 262 34Q312 150 360 30", red, 4);
+    for (let i = 72; i < 256; i += 15) line(v, `M${i} ${34 + 78 * (1 - ((i - 162) / 100) ** 2)}V146`, red, 1.4);
+    for (const t of [56, 256]) {
+      rect(v, t, 26, 5, 152, red);
+      rect(v, t + 9, 26, 5, 152, red);
+      for (const b of [40, 70, 100]) rect(v, t, b, 14, 5, red);
+    }
+    rect(v, 0, 145, w * 2, 8, red);
+    const car = svg("g", { class: "car" }, v);
+    rect(car, 0, 133, 30, 10, "#fff", 3);
+    rect(car, 6, 126, 17, 9, "#fff", 2);
+    rect(car, 8, 128, 13, 5, "#2d3a40");
+    rect(car, 12, 121, 6, 5, "#2d3a40", 1);
+    for (const c of [7, 23]) svg("circle", { cx: c, cy: 143, r: 3.4, fill: INK }, car);
+    const fog = svg("g", { class: "fog" }, v);
+    for (const [fx, fy, r] of [[20, 180, 34], [80, 188, 40], [150, 178, 36], [215, 188, 42], [290, 180, 38], [350, 190, 36], [-40, 188, 36]])
+      svg("ellipse", { cx: fx, cy: fy, rx: r * 1.7, ry: r * 0.8, fill: "#eef3f3", opacity: 0.9 }, fog);
+    rect(p, x + w / 2 - 3, y, 6, h, WOOD.trim);
+    rect(p, x, y + 92, w, 6, WOOD.trim);
+  }
+
+  function place(stage, node, x, y, w, cls) {
+    const box = document.createElement("div");
+    box.className = `actor ${cls || ""}`;
+    Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${w}px` });
+    // Offsets the idle loops so the room does not breathe in step.
+    box.style.setProperty("--d", `${-((x * 37 + y * 11) % 4000)}ms`);
+    box.appendChild(node);
+    stage.appendChild(box);
+    return box;
+  }
+
+  const CROWD = ["#e9b44c", "#5fa8a0", "#b98ad0", "#d96c75", "#7fae5b", "#6d94cf", "#ead9b8", "#d58a4e", "#8e9aa6"];
+
+  function paddle(guilty) {
+    const s = svg("svg", { viewBox: "0 0 78 62", class: "paddle", "aria-hidden": "true" });
+    rect(s, 35, 36, 8, 26, "#d9b98a");
+    rect(s, 1, 1, 76, 40, "#fff", guilty ? 3 : 18);
+    rect(s, 3, 3, 72, 36, guilty ? "#b3261e" : "#17674a", guilty ? 2 : 16);
+    const words = guilty ? [["GUILTY", 26, 17]] : [["NOT", 18, 14], ["GUILTY", 33, 14]];
+    for (const [t, y, size] of words) {
+      const n = svg("text", { x: 39, y, fill: "#fff", "font-size": size, "font-weight": 800, "text-anchor": "middle" }, s);
+      n.textContent = t;
+    }
+    return s;
+  }
+
+  Court.buildRoom = function buildRoom(stage, shelf) {
+    const X = -480, W = 2400;
+
+    const back = layer(stage, X, -200, W, 1300, "back");
+    rect(back, X, -200, W, 672, WOOD.wall);
+    for (let i = -4; i < 10; i++) {
+      const x = 40 + i * 230 - (i > 2 ? 10 : 0);
+      rect(back, x + 34, 104, 162, 206, WOOD.panelEdge, 2);
+      rect(back, x + 40, 110, 150, 194, WOOD.panel, 2);
+      rect(back, x + 34, 330, 162, 116, WOOD.panelEdge, 2);
+      rect(back, x + 40, 336, 150, 104, WOOD.panel, 2);
+      rect(back, x - 18, 88, 36, 384, WOOD.pilaster);
+      rect(back, x - 6, 112, 3, 330, WOOD.panel);
+      rect(back, x + 4, 112, 3, 330, WOOD.panel);
+      rect(back, x - 26, 88, 52, 14, WOOD.trim);
+      rect(back, x - 26, 452, 52, 20, WOOD.trim);
+    }
+    rect(back, X, 72, W, 18, WOOD.trim);
+    rect(back, X, 460, W, 12, WOOD.trim);
+    for (const [x, side] of [[304, 0], [984, 1]]) bayWindow(back, x, 104, side);
+    rect(back, 590, 90, 260, 370, WOOD.pilaster);
+    rect(back, 602, 96, 236, 364, WOOD.panel);
+    svg("circle", { cx: 720, cy: 176, r: 76, fill: WOOD.trim }, back);
+    svg("circle", { cx: 720, cy: 176, r: 70, fill: WOOD.brass }, back);
+    svg("circle", { cx: 720, cy: 176, r: 60, fill: "#70451f" }, back);
+    scales(back, 720, 176, "#f4d58b");
+    rect(back, X, 472, W, 628, WOOD.floor);
+    for (let i = -14; i <= 14; i++) line(back, `M${720 + i * 62} 472L${720 + i * 112} 700`, WOOD.board, 2);
+    svg("path", { d: "M610 472H830L900 700H540z", fill: "#8d3b34" }, back);
+    svg("path", { d: "M622 472H818L884 700H556z", fill: "#9d473d" }, back);
+
+    const judge = place(stage, Court.creature("judge", "#a9d6b8"), 624, 252, 192, "judge");
+    const bench = layer(stage, 510, 366, 420, 120, "bench");
+    rect(bench, 516, 470, 408, 14, WOOD.trim);
+    panelled(bench, 540, 378, 360, 94, 4, WOOD.bench, WOOD.benchPanel);
+    rect(bench, 526, 366, 388, 15, WOOD.benchTop);
+
+    // The gavel: a graphics card, two fans and a glowing edge.
+    const cardArt = svg("svg", { viewBox: "0 0 84 48", "aria-hidden": "true" });
+    rect(cardArt, 0, 4, 5, 40, "#c9d1d4", 1);
+    rect(cardArt, 5, 8, 78, 32, "#23272c", 3);
+    rect(cardArt, 5, 8, 78, 5, "#9dff57", 2);
+    for (const c of [26, 60]) {
+      svg("circle", { cx: c, cy: 26, r: 11.5, fill: "#3d444b" }, cardArt);
+      const fan = svg("g", { class: "fan" }, cardArt);
+      line(fan, `M${c - 8} 26H${c + 8}M${c} 18V34`, "#9aa4ad", 3);
+    }
+    rect(cardArt, 16, 40, 40, 5, "#e3b34c");
+    const card = place(stage, cardArt, 812, 322, 80, "card");
+
+    [["#8e9aa6", 4], ["#b98ad0", 76], ["#7fae5b", 148], ["#d58a4e", 220], ["#5fa8a0", -70], ["#ead9b8", -145]].forEach(([c, x]) =>
+      place(stage, Court.creature("juror", c), x, 470, 66, "juror"));
+    const jury = layer(stage, -220, 512, 530, 112, "jury");
+    panelled(jury, -220, 520, 522, 100, 8, WOOD.bench, WOOD.benchPanel);
+    rect(jury, -220, 512, 530, 13, WOOD.benchTop);
+
+    const clerk = place(stage, Court.creature("clerk", "#c9b6e4"), 1104, 470, 82, "clerk");
+    const desk = layer(stage, 1072, 528, 146, 94, "desk");
+    panelled(desk, 1080, 538, 130, 82, 2, WOOD.bench, WOOD.benchPanel);
+    rect(desk, 1072, 528, 146, 12, WOOD.benchTop);
+    rect(desk, 1150, 520, 40, 9, "#fff8ea");
+
+    stage.appendChild(shelf);
+
+    const defendant = place(stage, Court.creature("defendant", "#ec7d5d"), 658, 484, 124, "defendant");
+    const dock = layer(stage, 628, 562, 184, 66, "dock");
+    panelled(dock, 636, 572, 168, 54, 3, WOOD.rail, WOOD.benchPanel);
+    rect(dock, 628, 562, 184, 12, WOOD.benchTop);
+
+    const prosecution = place(stage, Court.creature("prosecutor", "#f5f2ec"), 356, 494, 138, "counsel prosecution");
+    const defense = place(stage, Court.creature("defense", "#4b8fd2"), 914, 494, 138, "counsel defense");
+
+    const rail = layer(stage, X, 626, W, 56, "rail");
+    for (let x = X; x < X + W; x += 26) if (x < 636 || x > 792) rect(rail, x, 636, 8, 44, WOOD.rail);
+    rect(rail, X, 628, 480 + 640, 11, WOOD.benchTop);
+    rect(rail, 800, 628, 1120, 11, WOOD.benchTop);
+    for (const x of [632, 796]) rect(rail, x, 626, 12, 56, WOOD.trim);
+    for (const x of [648, 722]) {
+      rect(rail, x, 634, 70, 40, WOOD.rail, 3);
+      rect(rail, x + 8, 641, 54, 26, WOOD.benchPanel, 2);
+    }
+
+    // Three rows of pews. Row by row, so each pew hides the laps of its own row.
+    const REGULARS = { "0:2": "vest", "1:5": "hoodie", "1:12": "matcha", "2:4": "dog", "2:13": "vest" };
+    const seats = [];
+    for (let r = 0; r < 3; r++) {
+      const top = 722 + r * 70;
+      const size = 70 + r * 5;
+      for (let i = -3; i < 19; i++) {
+        const x = 8 + i * 82 + (r % 2) * 30;
+        const gap = r === 0 ? x > 400 && x < 966 : x > 640 && x < 768;
+        if (gap) continue;
+        const color = CROWD[(i * 5 + r * 4 + 45) % CROWD.length];
+        const seat = place(stage, Court.creature("back", color), x, top - 44, size, "seat");
+        const regular = REGULARS[`${r}:${i}`];
+        // Regulars look round at us; everyone else faces the bench until they vote.
+        if (regular) seat.classList.add("regular");
+        seat.appendChild(Court.creature(regular || "face", regular === "dog" ? "#c08a55" : color));
+        if (x >= 0 && x < 1370) seats.push(seat);
+      }
+      const pew = layer(stage, X, top, W, r === 2 ? 240 : 72, "pew");
+      rect(pew, X, top + 6, W, 240, WOOD.pew);
+      rect(pew, X, top, W, 11, WOOD.pewTop);
+      for (let x = X; x < X + W; x += 164) rect(pew, x, top + 22, 148, 36, "#331d0f", 2);
+      if (r > 0) rect(pew, 690, top, 70, 240, "#8d3b34");
+    }
+    // A fixed scatter, so votes pop up all over the room rather than left to right.
+    const order = seats.map((s, i) => [(i * 29) % 97, s]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+
+    // Stands one creature per reported vote and sits them down if a vote moves.
+    function setVotes(guilty, notGuilty) {
+      const want = { g: guilty, n: notGuilty };
+      for (const k of ["g", "n"]) {
+        const up = order.filter((s) => s.dataset.vote === k);
+        while (up.length > want[k]) {
+          const s = up.pop();
+          delete s.dataset.vote;
+          s.classList.remove("up");
+          s.querySelectorAll(".paddle").forEach((p) => p.remove());
+        }
+      }
+      for (const k of ["g", "n"]) {
+        let have = order.filter((s) => s.dataset.vote === k).length;
+        for (const s of order) {
+          if (have >= want[k]) break;
+          if (s.dataset.vote) continue;
+          s.dataset.vote = k;
+          s.prepend(paddle(k === "g"));
+          s.classList.add("up");
+          have++;
+        }
+      }
+    }
+
+    return { judge, card, clerk, defendant, prosecution, defense, setVotes };
+  };
+})();

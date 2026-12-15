@@ -1,153 +1,97 @@
-// API client for the Grudge backend. Every reaction, price, mood and graph edge
-// shown in the UI comes back from these calls; nothing is decided in the browser.
+// API client for the court. Everything on screen comes back from these calls.
+// The page never invents data: mock.js is loaded only with ?mock=1, and an
+// unreachable API is reported as unreachable.
 //
-//   POST /api/act   {character, action} -> {decision:{price_multiplier, refuse, line, memories_used}, event_id}
-//   GET  /api/state -> {characters:[{name, role, emoji, price_multiplier, mood}], events:[{id, text, status}]}
-//   GET  /api/graph -> {nodes:[{id, label, type}], edges:[{source, target, label}], highlight:[node ids]}
-//   POST /api/reset
-//   POST /api/aldous {question} -> {answer, checkpoint_id, sources:[str]}
-//
-// URL switches:
-//   ?mock=1  always use mock.js
-//   ?mock=0  never fall back to mock.js, show the API error instead
-//   ?api=http://localhost:8000  call a backend on another local port
+//   ?mock=1                      use mock.js, labelled MOCK on screen
+//   ?api=http://localhost:8100   call a backend on another local port
 (function () {
   "use strict";
 
-  const Grudge = (window.Grudge = window.Grudge || {});
+  const Court = (window.Court = window.Court || {});
   const params = new URLSearchParams(window.location.search);
-  const mockParam = params.get("mock");
-
-  const TIMEOUT_MS = { state: 15000, graph: 20000, act: 90000, reset: 180000, aldous: 120000, probe: 4000 };
-
-  // Statuses a plain static file server answers with when there is no backend behind /api.
-  const NO_BACKEND_STATUSES = new Set([404, 405, 501]);
+  const isMock = params.get("mock") === "1";
 
   class ApiError extends Error {
-    constructor(message, { status = 0, unreachable = false } = {}) {
+    constructor(message, unreachable) {
       super(message);
       this.name = "ApiError";
-      this.status = status;
-      this.unreachable = unreachable;
+      this.unreachable = Boolean(unreachable);
     }
   }
 
-  // Only a local backend may be targeted through ?api=, so a shared link cannot
-  // point the page at somebody else's server.
+  // Only a local backend may be named in the URL, so a shared link cannot point
+  // the page at somebody else's server. The CSP allows the same two hosts.
   function resolveBase() {
     const raw = params.get("api");
     if (!raw) return "";
     try {
       const url = new URL(raw);
       const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-      if (local && url.protocol === "http:") return url.origin; // matches connect-src in index.html
+      if (local && url.protocol === "http:") return url.origin;
     } catch (err) {
-      // fall through to the warning below
+      // Not a URL: use this origin.
     }
-    console.warn("Ignoring ?api= value: only http://localhost or http://127.0.0.1 is allowed.");
     return "";
   }
-
   const base = resolveBase();
 
-  async function request(method, path, body, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let res;
-    try {
-      res = await fetch(base + path, {
-        method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      });
-    } catch (err) {
-      clearTimeout(timer);
-      if (err && err.name === "AbortError") {
-        throw new ApiError(`${method} ${path} timed out after ${Math.round(timeoutMs / 1000)}s`, { unreachable: true });
-      }
-      throw new ApiError(`${method} ${path} could not reach the server`, { unreachable: true });
-    }
+  // FastAPI sends a string for its own errors and a list for validation errors.
+  function detailOf(body, status) {
+    const d = body && body.detail;
+    if (typeof d === "string" && d) return d;
+    if (Array.isArray(d)) return d.map((e) => (e && e.msg) || "Invalid input").join(". ");
+    return `The court answered with error ${status}.`;
+  }
 
+  async function call(method, path, body, seconds) {
+    if (isMock) return Court.mock.call(method, path, body);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), seconds * 1000);
     try {
-      if (!res.ok) {
-        let detail = "";
-        try {
-          const data = await res.json();
-          if (data && typeof data.detail === "string") detail = `: ${data.detail}`;
-        } catch (err) {
-          // error body was not JSON, the status alone will do
-        }
-        throw new ApiError(`${method} ${path} failed (HTTP ${res.status})${detail}`, {
-          status: res.status,
-          unreachable: NO_BACKEND_STATUSES.has(res.status),
-        });
-      }
+      const res = await fetch(base + path, {
+        method,
+        signal: ctl.signal,
+        cache: "no-store",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      let data = null;
       try {
-        return await res.json();
+        data = await res.json();
       } catch (err) {
-        throw new ApiError(`${method} ${path} did not return JSON`, { status: res.status, unreachable: true });
+        if (ctl.signal.aborted) throw err;
+        throw new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true);
       }
+      if (!res.ok) throw new ApiError(detailOf(data, res.status));
+      return data;
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      if (ctl.signal.aborted) throw new ApiError(`No answer after ${seconds} seconds.`, path === "/api/state");
+      throw new ApiError("The court server is not reachable.", true);
     } finally {
       clearTimeout(timer);
     }
   }
 
-  function createLiveClient() {
-    return {
-      act(character, action) {
-        return request("POST", "/api/act", { character, action }, TIMEOUT_MS.act);
-      },
-      async state(opts) {
-        const data = await request("GET", "/api/state", null, (opts && opts.timeoutMs) || TIMEOUT_MS.state);
-        if (!data || !Array.isArray(data.characters)) {
-          throw new ApiError("GET /api/state returned an unexpected shape", { unreachable: true });
-        }
-        return data;
-      },
-      graph() {
-        return request("GET", "/api/graph", null, TIMEOUT_MS.graph);
-      },
-      reset() {
-        return request("POST", "/api/reset", null, TIMEOUT_MS.reset);
-      },
-      aldous(question) {
-        return request("POST", "/api/aldous", { question }, TIMEOUT_MS.aldous);
-      },
-    };
-  }
-
-  // mock.js is only fetched when mock mode is active, so the real app never ships fake data.
-  function loadMockClient() {
-    return new Promise((resolve, reject) => {
-      if (Grudge.createMockClient) {
-        resolve(Grudge.createMockClient());
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "mock.js";
-      script.onload = () => resolve(Grudge.createMockClient());
-      script.onerror = () => reject(new Error("mock.js failed to load"));
-      document.head.append(script);
-    });
-  }
-
-  // Decides between the live backend and mock.js.
-  // Resolves to {client, mode: "live"|"mock", reason?, state?, error?}.
-  Grudge.connect = async function connect() {
-    if (mockParam === "1") {
-      return { client: await loadMockClient(), mode: "mock", reason: "requested with ?mock=1" };
-    }
-    const live = createLiveClient();
-    try {
-      const state = await live.state({ timeoutMs: TIMEOUT_MS.probe });
-      return { client: live, mode: "live", state };
-    } catch (err) {
-      // A backend that answers with an error is a real problem to show, not a reason to fake data.
-      if (mockParam === "0" || !err.unreachable) return { client: live, mode: "live", error: err };
-      return { client: await loadMockClient(), mode: "mock", reason: "API unreachable" };
-    }
+  Court.isMock = isMock;
+  Court.api = {
+    state: () => call("GET", "/api/state", null, 10),
+    docket: () => call("GET", "/api/docket", null, 30),
+    graph: () => call("GET", "/api/graph", null, 30),
+    arraign: (sha) => call("POST", "/api/arraign", { sha }, 60),
+    vote: (voter, guilty) => call("POST", "/api/vote", { voter, guilty }, 15),
+    close: () => call("POST", "/api/close", {}, 120),
+    appeal: (number, reason) => call("POST", "/api/appeal", { number, reason }, 180),
+    expunge: (number) => call("POST", "/api/expunge", { number }, 180),
+    clerk: (question) => call("POST", "/api/clerk", { question }, 180),
   };
 
-  Grudge.ApiError = ApiError;
+  // Small DOM helper shared by both pages. Text goes in as text, never as HTML.
+  Court.el = function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  };
+  Court.caseName = (c) => c.name || c.title || `Case ${c.number}`;
 })();
