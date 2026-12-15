@@ -123,7 +123,7 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .arrow { flex: 0 0 64px; height: 90px; display: flex; align-items: center; padding: 0 6px; }
 .arrow i { flex: 1; height: 6px; border-radius: 3px; margin-right: -6px; background: var(--gold); transform-origin: 0 50%; }
 .arrow b { width: 16px; height: 16px; border: solid var(--gold); border-width: 6px 6px 0 0; border-radius: 3px; transform: rotate(45deg); }
-#relief { position: absolute; z-index: 3; left: 592px; width: 256px; text-align: center; top: 398px; background: #f6cd68; border-radius: 99px; box-shadow: var(--soft); padding: 11px 0; font-size: 20px; font-weight: 800; white-space: nowrap; }
+#relief { position: absolute; z-index: 3; left: 592px; width: 256px; text-align: center; top: 398px; background: #f6cd68; border-radius: 99px; box-shadow: var(--soft); padding: 12px 0; font-size: 18px; font-weight: 800; white-space: nowrap; }
 
 /* ---- vote ---- */
 /* Two blocks share the top row by the share of votes; motion.js sets the columns. */
@@ -140,6 +140,8 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 #vote-address { font-size: 20px; overflow-wrap: anywhere; }
 #vote-address:empty { display: none; }
 .how button, #vote-here { font-size: 20px; }
+
+#foot { background: rgba(33, 18, 9, .88); border-radius: 99px; padding: 4px 14px; }
 
 /* ---- shelf ---- */
 .shelf { position: absolute; left: 1222px; top: 486px; width: 190px; height: 138px; background: #553315; border: 6px solid #754a24; border-radius: 12px; box-shadow: 0 8px 14px rgba(58, 28, 6, .35); }
@@ -187,7 +189,7 @@ body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-h
   #mini-vote:active { transform: scale(.97); }
   #mini .watch { display: block; margin: 0; background: none; color: var(--ink); text-align: center; }
   #mini .watch[hidden] { display: none; }
-  #mock { right: 0; font-size: 15px; padding: 8px 12px; }
+  #mock { right: 9px; border-radius: 18px; font-size: 15px; padding: 8px 12px; }
   #mock button { display: none; }
 }
 

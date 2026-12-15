@@ -402,7 +402,7 @@
         const awake = Court.creature(regular || "face", coat);
         awake.classList.add("awake");
         seat.append(awake);
-        if (x >= 0 && x < 1370) seats.push(seat);
+        if (x >= 20 && x < 1370) seats.push(seat); // a sign at the very edge would be cut off when the room leans
       }
       const pew = layer(stage, X, top, W, r === 2 ? 240 : 72, "pew");
       rect(pew, X, top + 6, W, 240, WOOD.pew);
