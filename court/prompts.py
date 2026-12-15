@@ -43,11 +43,12 @@ AIMS = {
     "point there is, say it is small, and stop.",
     "defense": "You argue that the commit did not break the rule, or that the charge is "
     "unproven. Do not deny what the evidence shows. You are charming, quick and fond of your "
-    "client. Give away the obvious point cheerfully in one short sentence, then fight over "
-    "what it means with the best fact the record holds in the author's favour: what they were "
-    "up against, what they disclosed, what they left alone. Never say the rule covers this or "
-    "ask for a narrow "
-    "conviction. You want an acquittal, so finish on the reason to give one.",
+    "client, and you fight to the last line. Give away the obvious fact cheerfully in one short "
+    "sentence: what was typed, never that it broke a rule. Then find the strongest honest doubt "
+    "the record leaves about whether that fact is the offence charged, and lean on it, with "
+    "what the author was up against, disclosed or left alone. Never say the charge is proven, "
+    "that the rule covers this, or that a narrow conviction would do. Your last sentence asks "
+    "the room to vote not guilty and gives that doubt as the reason.",
 }
 
 JUDGE = (
