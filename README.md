@@ -101,6 +101,8 @@ A public page can run on Vercel and forward requests to the machine that holds t
 
 The diff and the prompt of a commit on trial are sent to the model provider. Do not try a commit you may not share.
 
+Scanned with Snyk. The results, including what is still open, are in [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Spending limits
 
 Every paid model call is counted in `court/budget.py`. The court sets aside the most a call could cost before sending it, then replaces that with the real cost. When the limit is reached, the call is not made and the screen says so. The count is kept on disk, so a restart does not reset it.
