@@ -1,0 +1,14 @@
+You were stopped only to give you this change. Your files are as you left them.
+
+Change 3 from the product owner: keep this courtroom exactly as a look, and make it a tad less busy. Adjust layout only where needed. Commit what you have first, then do these in order, committing after each. Finish by 2:58 PM PT.
+
+1. ONE THING AT A TIME. Only the current speaker has an open panel, with large text and a full, uncut speech. The other sides collapse to one line each: name and the rule they rely on. Click a collapsed line to open it, which closes the open one. Remove every "Read in full" button. During voting, the judge's panel is one short paragraph and the vote is the biggest thing on screen. Never cut text off with "..." on the main screen.
+2. CITATIONS: one quiet style for all kinds, the word Rule, Case or Evidence followed by the name. No coloured borders and no filled labels. Save the strong colour for one case only: a citation of one of this room's own cases.
+3. THE AUDIENCE: about half as many creatures, muted to near the pew colour. A creature gets its full colour only when a real vote arrives and it raises its paddle. The room then fills with colour as people vote. Keep the dog, the hoodie and the matcha.
+4. HEADER: the four navigation items become plain text, not boxes. Show the case name (People v. checkpoint XXXX, last four characters) and the commit subject. Move the commit hash and the full checkpoint id into the docket and case details.
+5. THE RECORD SHELF: put each label above its cases, not below. Say "No cases yet" instead of "empty".
+6. PRESENTER KEY: the live server will need an X-Court-Key header for arraign, close, appeal and expunge. Add a small "Presenter" link in the footer that asks for the key, keeps it in sessionStorage only, and sends it on those four calls. Without a key, hide those four controls and show visitors a way to vote when a trial is open. On a 401 or 403, say the key was not accepted. Never put the key in a URL or log it. In mock mode, show the controls without a key.
+7. VOTING FROM PHONES: during a vote, show a large QR code and the short address of vote.html on the current site. Draw the QR in our own code or a small vendored file with its licence kept, with no request to another service. On localhost, keep the current note.
+8. Show a limit or server error's "detail" text as a plain sentence (429, 402, 503).
+
+The MOCK label must not cover the parody line. Keep keyboard focus, contrast and prefers-reduced-motion working. Check at 1440x900, 1280x720 and a 390 px wide phone for vote.html.
