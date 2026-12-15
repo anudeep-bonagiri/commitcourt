@@ -2,7 +2,7 @@
 
 Commit Court puts a commit on trial. Two AI lawyers argue over it, and the people in the room vote guilty or not guilty.
 Cognee remembers the verdict. The next commit that breaks the same rule gets a ruling from the AI judge with no new vote, and the judge must cite the room's case.
-It is for teams that review AI-written code and keep having the same argument: decide once, then reuse the decision.
+Live: https://commit-court.vercel.app. It is for teams that review AI-written code and keep having the same argument: decide once, then reuse the decision.
 
 Built by Anudeep Bonagiri and Shrithik ([shrithik2007](https://github.com/shrithik2007)) at the Agentic AI Hackathon 2.0 in San Francisco, December 15, 2026. Track 4, AI Code Review and Governance.
 
@@ -13,9 +13,9 @@ Justice Jensen is a parody. The lines are written by AI. Not affiliated with or 
 1. **Evidence.** The court reads the commit's diff and its Entire checkpoint, which holds the prompt the author gave the coding agent. Both go into Cognee.
 2. **Charge.** The court recalls its rules and picks the one the commit most clearly breaks.
 3. **Precedent check.** The court looks in the graph for a case the room decided under that rule.
-   - If there is one in force, the judge rules now and cites it.
+   - If there is one in force, the judge may rule now and must cite it.
    - If there is none, both lawyers argue, the judge explains the rule, and the room votes. A tie acquits.
-4. **Verdict.** The ruling is written to Cognee as a new case and read back before the screen calls it entered.
+4. **Verdict.** The ruling is written to Cognee as a new case and read back before the screen says it is on the record. A guilty verdict can also open a GitHub issue.
 
 The model does not get to decide what counts as precedent. `court/precedent.py` reads the graph again and checks that the case is real, was voted on by the room, is under the same rule, and is still in force. Sample cases never count. The judge's own earlier rulings never count. An earlier acquittal cannot be used to convict.
 
@@ -27,7 +27,7 @@ Everything is in one Cognee dataset, `court`, stored on disk. There are two samp
 |---|---|---|
 | remember | Rules, evidence and every verdict are entered | The room's decision is gone after a restart, so people vote on the same thing again |
 | recall | Lawyers and judge get the rules, evidence and past cases they may cite | No trial. The court stops with "memory returned no evidence" |
-| improve | An appeal, which is one request with a reason and not a new vote, rates a case badly and Cognee lowers its weight | The appeal fails and the case stays in force |
+| improve | An appeal, which is one request with a reason and not a new vote, rates a case badly, lowers its weight and marks it overruled | The appeal fails and the case stays in force |
 | forget | A case is expunged, with its appeal and both lawyers' notes on it | A case nobody wants keeps deciding later commits |
 
 Some details, for people who know Cognee:
@@ -79,6 +79,7 @@ The prosecution can run on another model through AIsa: set `AISA_API_KEY`, and s
 | `COURT_DOCKET_REPO` | The repo whose commits are tried. Default: this one |
 | `COURT_STORE` | Where Cognee keeps its data. Default: `.cognee_store/` |
 | `COURT_HOST` | The address to listen on. Default: `127.0.0.1` |
+| `COURT_ACTIONS=1` and `COURT_REPO` | Open a GitHub issue in that repo (`owner/name`) after a guilty verdict. Off by default, on in the live court |
 | `COURT_RECALL=off` | Switches recall off, to show that nothing works without it |
 
 Stop the server before `make load`. The store allows one process at a time.
@@ -97,15 +98,15 @@ The server listens only on your own computer unless you change `COURT_HOST`. Bef
 | The presenter, with the key | Arraign a commit, close the vote, appeal, expunge |
 
 - With neither `COURT_PRESENTER_KEY` nor `COURT_PROXY_SECRET` set, the court treats this as local development and blocks nobody. The spending limits still apply.
-- If `COURT_PROXY_SECRET` is set, the API only answers requests that carry that secret, and the server refuses to start unless the presenter key has 16 characters or more.
+- If `COURT_PROXY_SECRET` is set, the server only answers requests that carry that secret, and the server refuses to start unless the presenter key has 16 characters or more.
 - A vote belongs to a browser, through a signed cookie. Someone who clears their cookies can vote again. This is for a room of people, not for an election.
 - There are limits on votes, clerk questions and wrong keys. The defaults are in `court/guard.py`.
 
-A public page can run on Vercel and forward requests to the machine that holds the memory and the model key. Vercel gets neither of those. The code is in `deploy/vercel/`, and `scripts/deploy_web.sh` prepares it.
+The public page runs on Vercel and forwards requests to our own machine, which holds the memory and the model key. Vercel gets neither of those, and the machine refuses anyone who comes without the proxy's secret. The code is in `deploy/vercel/`, and `scripts/deploy_web.sh` prepares it.
 
 The diff and the prompt of a commit on trial are sent to the model provider. Do not try a commit you may not share.
 
-Scanned with Snyk. The results, including what is still open, are in [docs/SECURITY.md](docs/SECURITY.md).
+Scanned with Snyk. What we fixed and what is still open is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Spending limits
 
@@ -115,27 +116,29 @@ Every paid model call is counted in `court/budget.py`. The court sets aside the 
 |---|---|---|
 | `COURT_BUDGET_TOTAL` | 10 | Dollars the whole court may spend |
 | `COURT_BUDGET_DEVICE` | 5 | Dollars one device may spend |
+| `COURT_BUDGET_TRIALS` | 4 | Dollars of the total kept for trials, which the clerk cannot spend |
 
 If the price of the model is unknown, the court will not call it. Set `COURT_PRICE_IN` and `COURT_PRICE_OUT`, in dollars per million tokens. To see what was spent, run `python -m court.budget`.
 
 ## Timing
 
-One run with the real model on December 15, 2026 at 2:38 PM:
+One full demo through the public site with the real model, on December 15, 2026 at 3:43 PM:
 
 | Step | Seconds |
 |---|---|
-| Arraignment until the vote opens | 20.5 |
-| Server restart | 3.9 |
-| Ruling by precedent, no vote | 6.5 |
+| Arraignment until the vote opens | 10.9 |
+| Closing the vote until the ruling | 6.1 |
+| Killed with `kill -9` until it is back with the case | 5.1 |
+| Second commit, ruling by precedent, no vote | 7.6 |
 
-That is one run, not an average. More runs are in [docs/measurements.md](docs/measurements.md).
+That is one run, not an average. Our other runs are in [docs/measurements.md](docs/measurements.md), and some were slower.
 
 ## What it does not do
 
 - It does not block a merge or comment on a pull request. A person picks the commit to try.
 - It opens a GitHub issue after a guilty verdict only when `COURT_ACTIONS=1` and `COURT_REPO` are set. By default it opens none.
-- The MCP server only reads. An agent can look up rules and cases, but it cannot enter one.
-- It holds one trial at a time. A restart during a trial ends that trial and its votes. Once the screen says a ruling is entered, it is kept.
+- The MCP server only reads, and it cannot read while the court's web server is using the same store.
+- It holds one trial at a time. A restart during a trial ends that trial and its votes. Once the screen says a ruling is on the record, it is kept.
 - It reads the first 5,000 characters of a commit's change and the first 1,500 of its prompt. A large commit is judged on part of itself.
 - An appeal stops the judge from following a case because of the link it adds to the graph. The lower weight from `improve` is stored, but our recall does not sort by it yet.
 - The judge can be wrong. That is why a case can be appealed or expunged.
