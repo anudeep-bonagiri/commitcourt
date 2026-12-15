@@ -33,12 +33,13 @@ _configured = False
 
 
 def store_dir() -> Path:
+    """The folder the operator named at start, as an absolute path. No request can set it."""
     return Path(os.environ.get("COURT_STORE") or ROOT / ".cognee_store").resolve()
 
 
 def env_file() -> Path | None:
     named = os.environ.get("COURT_ENV_FILE")
-    candidates = [Path(named)] if named else [ROOT.parent / ".env", ROOT.parent.parent / ".env"]
+    candidates = [Path(named).resolve()] if named else [ROOT.parent / ".env", ROOT.parent.parent / ".env"]
     return next((path for path in candidates if path.is_file()), None)
 
 

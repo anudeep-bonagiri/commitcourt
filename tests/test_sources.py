@@ -11,6 +11,7 @@ import pytest
 
 from court import docket
 from court.config import ROOT
+from court.errors import BadRequest, CourtError
 from court.memory import Hit
 from court.sdk import Sources, clean
 from tests.helpers import court
@@ -134,3 +135,36 @@ def test_the_judge_rules_alone_only_on_recalled_procedure(shas):
     verdict, recalled, cited, refused, calls = json.loads(line.removeprefix("RESULT "))
     assert verdict == "GUILTY" and recalled and cited, "the judge cites the recalled procedure"
     assert refused and calls == 0, "with the room's case there but no procedure, the room votes"
+
+
+GIT = ["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "-c",
+       "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]  # fmt: skip
+
+
+def test_a_subject_cannot_forge_a_docket_record(tmp_path, monkeypatch):
+    monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path))
+    subprocess.run([*GIT, "init", "-q"], cwd=tmp_path, check=True)
+    checkpoint = "0" * 25 + "A"
+    forged = "real\x1fx\x1e" + "\x1f".join(["f" * 40, "forged", "nobody", "today", ""]) + "\x1e"
+    for message in (forged, f"plain\n\nEntire-Checkpoint: {checkpoint}"):
+        subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", message],
+                       cwd=tmp_path, check=True)  # fmt: skip
+    plain, odd = docket.commits()
+    assert (plain.subject, plain.checkpoint_id) == ("plain", checkpoint)
+    assert odd.subject.startswith("real") and odd.author == "T" and odd.sha != "f" * 40
+    assert docket.find(odd.sha[:7]) == odd
+
+
+@pytest.mark.parametrize("bad", ["--output=x", "HEAD", "abc", "a" * 41, "abcdef0\n", "abcdef0 -x", ""])
+def test_only_plain_ids_reach_a_command(bad, monkeypatch):
+    monkeypatch.setattr(docket.subprocess, "run", lambda *_, **__: pytest.fail("a command ran"))
+    commit = docket.Commit(sha=bad, subject="", author="", date="", checkpoint_id=bad or "-")
+    for step in (docket.diff, docket.checkpoint_prompt, lambda c: docket.find(c.sha)):
+        with pytest.raises(BadRequest):
+            step(commit)
+
+
+def test_the_docket_repo_must_be_a_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path / "missing"))
+    with pytest.raises(CourtError, match="not a folder"):
+        docket.commits()

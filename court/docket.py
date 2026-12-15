@@ -11,9 +11,10 @@ from court.config import ROOT
 from court.errors import BadRequest, CourtError, NotFound
 
 SHA = re.compile(r"[0-9a-f]{7,40}")
-CHECKPOINT = re.compile(r"[0-9A-Za-z]{12,26}")
+CHECKPOINT = re.compile(r"[0-9a-f]{12}|[0-9A-Z]{26}")  # the two forms Entire has used
 TIMEOUT_SECONDS = 20
-LOG_FORMAT = "%H%x1f%s%x1f%an%x1f%aI%x1f%(trailers:key=Entire-Checkpoint,valueonly)%x1e"
+# Split on NUL: git allows every other character in a subject, so any other mark can be forged.
+LOG_FORMAT = "%H%x00%s%x00%an%x00%aI%x00%(trailers:key=Entire-Checkpoint,valueonly)%x00"
 DIFF_LIMIT = 5000
 PROMPT_LIMIT = 1500
 CUT = "[The court cut "
@@ -28,7 +29,18 @@ class Commit(BaseModel):
 
 
 def repo() -> Path:
-    return Path(os.environ.get("COURT_DOCKET_REPO") or ROOT).resolve()
+    """The folder the operator named at start, as an absolute path. No request can set it."""
+    folder = Path(os.environ.get("COURT_DOCKET_REPO") or ROOT).resolve()
+    if not folder.is_dir():
+        raise CourtError("COURT_DOCKET_REPO is not a folder.")
+    return folder
+
+
+def _checked(pattern: re.Pattern[str], value: str) -> str:
+    """An id on its way into a command. Letters and digits only, so it cannot be an option."""
+    if not pattern.fullmatch(value):
+        raise BadRequest("That is not a commit hash or a checkpoint id.")
+    return value
 
 
 def _run(*args: str) -> str:
@@ -43,7 +55,7 @@ def _run(*args: str) -> str:
             check=False,
         )
     except FileNotFoundError:
-        raise CourtError(f"{args[0]} is not installed or the docket repo is missing.") from None
+        raise CourtError(f"{args[0]} is not installed.") from None
     except subprocess.TimeoutExpired:
         raise CourtError(f"{args[0]} did not answer in {TIMEOUT_SECONDS} seconds.") from None
     if done.returncode:
@@ -53,14 +65,12 @@ def _run(*args: str) -> str:
 
 def commits(limit: int = 50) -> list[Commit]:
     found = []
-    for record in _run("git", "log", f"-n{int(limit)}", f"--format={LOG_FORMAT}").split("\x1e"):
-        if not record.strip():
-            continue
-        sha, subject, author, date, trailer = record.strip("\n").split("\x1f")
+    fields = _run("git", "log", f"-n{int(limit)}", f"--format={LOG_FORMAT}").split("\0")
+    for sha, subject, author, date, trailer in zip(*[iter(fields)] * 5, strict=False):
         ids = [line for line in trailer.split() if CHECKPOINT.fullmatch(line)]
         found.append(
             Commit(
-                sha=sha,
+                sha=_checked(SHA, sha.strip()),
                 subject=subject,
                 author=author,
                 date=date,
@@ -91,7 +101,7 @@ def diff(commit: Commit) -> str:
     """The stat and the patch. The repo's own diff drivers are not run."""
     shown = _run(
         "git", "show", "--no-ext-diff", "--no-textconv", "--no-color",
-        "--format=%b", "--stat", "--patch", commit.sha,
+        "--format=%b", "--stat", "--patch", _checked(SHA, commit.sha), "--",
     )  # fmt: skip
     return _clip(shown.strip(), DIFF_LIMIT, "the diff")
 
@@ -100,8 +110,9 @@ def checkpoint_prompt(commit: Commit) -> str | None:
     """What the author asked the agent for: the user turns of the checkpoint's transcript."""
     if not commit.checkpoint_id:
         return None
+    checkpoint = _checked(CHECKPOINT, commit.checkpoint_id)
     try:
-        shown = _run("entire", "checkpoint", "explain", "--checkpoint", commit.checkpoint_id)
+        shown = _run("entire", "checkpoint", "explain", "--checkpoint", checkpoint)
     except CourtError:
         return None
     transcript = shown.partition("Transcript (checkpoint scope)")[2]
