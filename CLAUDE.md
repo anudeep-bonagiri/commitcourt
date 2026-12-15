@@ -2,22 +2,22 @@
 
 ## What we're building
 Commit Court puts a commit on trial. A prosecutor agent and a defense agent argue over the commit, using its **Entire checkpoint** (the prompt and the agent session behind it) and its diff as evidence. The room (the audience) votes guilty or not guilty when a rule has no case yet. Once the room has decided, the judge applies that case to later commits without a new vote, and must cite it. Every verdict is entered into a **Cognee knowledge graph** as precedent, so it survives a restart.
-Demo moment: the room convicts a commit that skips a test, we kill and restart the app, and a new commit skips a test in another file. The judge finds the rule, follows it in the graph to the room's case, and rules guilty without a new vote, citing "People v. checkpoint XXXX".
+Demo moment: the room convicts a commit that skips a test, we kill and restart the app, and a new commit in another file marks a failing test as expected to fail. The judge finds the rule, follows the link in the graph to the room's case, and rules guilty without a new vote, citing "People v. checkpoint XXXX".
 Pitch: one human decision, reused on every later commit that breaks the same rule.
 Hackathon: Agentic AI Hackathon 2.0 SF, Track 4 (AI Code Review and Governance). **Submission deadline: 4:30 PM PT, Dec 15, 2026.**
 
 ## Cognee operation = court procedure
-- `remember` = a verdict is entered as precedent (and evidence is entered at arraignment)
+- `remember` = a verdict is entered as precedent (and evidence is entered at arraignment), with `cognee.add` and our own pipeline
 - `recall` = counsel argue and the judge cites
-- `improve` = an appeal: the room overturns a precedent (negative session feedback, then `cognee.improve`)
+- `improve` = an appeal overturns a precedent. It is one request with a reason, not a vote: negative session feedback, then `cognee.improve`, then an `overrules` link. The judge obeys the link. Recall does not sort by the lowered weight
 - `forget` = a record is expunged
 
 ## Hard rules (break any and we're disqualified)
 1. At least 2 distinct sources loaded into Cognee: `data/court_rules.md` and `data/case_law.md` (the checkpoints are a third).
-2. Every argument, citation and instruction comes from a runtime Cognee recall. **No statute text, verdict, precedent, case number or checkpoint ID in code or prompts.** Prompts describe roles and output format only.
+2. Every argument, citation and instruction comes from a runtime Cognee recall. **No statute text, verdict, precedent, case number or checkpoint ID in code or prompts.** The exceptions are invented: `web/mock.js` for the example trial, and the tests. Prompts describe roles and output format only.
 3. Memory survives a fresh start (kill the server, restart, the judge still cites the room's case).
 4. Built with Entire: commit small and often so each commit gets its own checkpoint.
-5. Memory is load-bearing: with recall switched off, counsel and the judge have nothing to cite (`tests/test_cognee_off.py`).
+5. Memory is load-bearing: with recall switched off there is no evidence and no statute, so a trial stops (`tests/test_cognee_off.py`).
 
 The room makes the law, the judge applies it:
 - With no room case in force under the rule, the full trial runs and the tally decides. A tie acquits.
@@ -28,7 +28,7 @@ The room makes the law, the judge applies it:
 The Honorable Justice Jensen, an affectionate parody of a chip-company chief executive: leather jacket over the robe, a glowing graphics card as the gavel. Warm, confident, keynote cadence, at most one joke per speech; the rule, the case and the vote always stated plainly. First name only: no surname, company, logo or real quote, nothing presented as fact about a real person, no jokes about ethnicity, accent, health or crime. The name comes from `data/court_rules.md`, the manner from the role prompt in `court/prompts.py`. The court screen and the README say: "Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone."
 
 ## Judging rubric
-Full scorecard, bonus list and submission checklist: `judge.md`. Official statement: `docs/official-problem-statement.pdf`.
+Official statement: `docs/official-problem-statement.pdf`.
 
 | Criterion | Weight | What judges look for |
 |---|---|---|
@@ -44,15 +44,16 @@ Full scorecard, bonus list and submission checklist: `judge.md`. Official statem
 - `court/config.py`: settings; must run before cognee is imported.
 - `court/memory.py`: thin wrapper over Cognee. One event loop thread owns every Cognee call. One dataset `court`, one graph, scoped by node set. An entry is a text plus the typed nodes and links it states, written by a Cognee pipeline without an LLM.
 - `court/ontology.py` + `data/court_ontology.owl`: every node kind and link is checked against the ontology before it is written.
-- `court/cases.py`: loads the two sources, writes and reads cases, and keeps `register.json` in the store: the last case number, and verdicts still being written, so a crash cannot lose one.
+- `court/cases.py`: loads the two sources and the checkpoint files, writes and reads cases, and keeps `register.json` in the store: the last case number, and verdicts still being written, so a crash during the write cannot lose one.
 - `court/sdk.py`: one function per step: `arraign`, `charge`, `argue`, `instruct`, `write_holding`, `appeal`, `expunge`.
 - `court/precedent.py`: the ruling by precedent and its checks.
-- `court/trial.py`: the trial's phases and votes, and the one call site for `court/actions.py` (`carry_out_sentence`).
+- `court/trial.py`: the trial's phases and votes.
 - `court/model.py`, `court/prompts.py`: one structured LLM call; the role prompts.
-- `court/docket.py`: this repo's commits and their Entire checkpoints. Plain `git` and `entire` CLI, no LLM.
+- `court/budget.py`: the ledger of paid calls and the spending limits.
+- `court/meaning.py`: where each item sits on the memory map, from the local embedding model. No paid call.
+- `court/docket.py`: the commits of `COURT_DOCKET_REPO`, or of this repo, and their Entire checkpoints. Plain `git` and `entire` CLI, no LLM.
 - `court/clerk.py`: the court explains its own development from checkpoints in Cognee.
-- `court/actions.py`: the sentence: a real GitHub issue on a guilty verdict (only when `COURT_ACTIONS=1`).
-- `court/mcp_server.py`: MCP server over the court's memory.
+- `court/actions.py`: opens a GitHub issue for a guilty verdict when `COURT_ACTIONS=1`. Trials do not call it yet: `carry_out_sentence` in `court/trial.py` is the empty place to connect it.
 - `server.py`: FastAPI app implementing `docs/api-contract.md` on port 8100, serving `web/` at `/` when the folder exists.
 - The store is `COURT_STORE` or `.cognee_store/`. It is single-writer: one process at a time.
 
@@ -66,7 +67,7 @@ Full scorecard, bonus list and submission checklist: `judge.md`. Official statem
 | `officers` | the cast | nobody (read from the graph) |
 | `notes_prosecution` | the prosecution's private notes on what won or lost the room | prosecution only |
 | `notes_defense` | the defense's private notes | defense only |
-| `room_verdicts` | marker on everything the room wrote at runtime; no recall is scoped to it | nobody (expunge and reset forget by it) |
+| `room_verdicts` | marker on everything the room wrote at runtime; no recall is scoped to it | nobody |
 
 ## A trial
 evidence (docket builds it, Cognee stores it) → precedent_check (one call picks the statute; the graph is searched for a room case under it; if one is in force, one call applies it and the trial goes straight to ruling) → arguments (one scoped recall and one structured call per counsel, in parallel) → instructions (the judge recalls the cases under the statute and cites them) → voting → ruling (the tally decides; one structured call writes the holding and sentence) → closed, once the record is read back from Cognee.
@@ -75,4 +76,3 @@ evidence (docket builds it, Cognee stores it) → precedent_check (one call pick
 - Don't hard-code statutes, verdicts, precedents, case numbers or checkpoint IDs in code or prompts.
 - No `shell=True`, no `eval`, no string-built commands. Validate every request body.
 - LLM calls are metered: keep live ones few. Loading, recall and the tests make none; the tests use a stub model and say so.
-- Don't touch `web/`: it is built in another worktree.
