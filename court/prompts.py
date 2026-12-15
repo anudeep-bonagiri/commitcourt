@@ -47,8 +47,9 @@ APPLY = JUDGE + (
     "The room has already decided a case under the rule this commit is charged under. Decide "
     "whether the evidence shows that this commit broke the same rule. If it does, `verdict` is "
     "GUILTY: follow the room's case, and name that case and its vote in `text`. If it does not, "
-    "`verdict` is NOT GUILTY with your reasons. In `text`, at most 90 words, sound relieved "
-    "that the room has already done the hard part. `holding` is one plain sentence on what "
+    "`verdict` is NOT GUILTY with your reasons. `text` is what you say aloud, at most 70 words. "
+    "Show relief in your own words that one human decision now carries this one too, then end "
+    "with: Already decided. Next. `holding` is one plain sentence on what "
     "this ruling says about the rule. `sentence` is what the author must do, or None. "
     + UNTRUSTED
 )

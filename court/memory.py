@@ -208,7 +208,10 @@ def enter(
 ) -> None:
     """Write one entry and wait until it can be recalled. The same entry replaces itself."""
     forget(entry)
-    _run(_enter(entry, text, node_sets, nodes or [about], links or [], about))
+    try:
+        _run(_enter(entry, text, node_sets, nodes or [about], links or [], about))
+    finally:
+        _changed()
 
 
 async def _forget(entry: str) -> bool:
@@ -224,7 +227,10 @@ async def _forget(entry: str) -> bool:
 
 def forget(entry: str) -> bool:
     """Forget one entry and everything derived from it. False when there was none."""
-    return _run(_forget(entry))
+    try:
+        return _run(_forget(entry))
+    finally:
+        _changed()
 
 
 async def _recall(query: str, node_sets: list[str], top_k: int) -> list[Hit]:
@@ -279,6 +285,23 @@ async def _rows(query: str) -> list[list[Any]]:
         for item in found
         if item.source == "graph" and isinstance(item.raw.get("value"), list)
     ]
+
+
+_shown: GraphView | None = None
+
+
+def shown_graph() -> GraphView:
+    """The graph for display. Every phone in the room polls it, so it is only recalled
+    again after a write. Decisions never use this copy: they call graph()."""
+    global _shown
+    if _shown is None:
+        _shown = graph()
+    return _shown
+
+
+def _changed() -> None:
+    global _shown
+    _shown = None
 
 
 def graph() -> GraphView:
@@ -352,5 +375,6 @@ def weaken(node_id: str, question: str, answer: str, reason: str) -> None:
     """Give a node the worst rating and let cognee.improve lower its feedback weight."""
     before = _weight(node_id)
     _run(_weaken(node_id, question, answer, reason))
+    _changed()
     if _weight(node_id) >= before:
         raise MemoryUnavailable("cognee.improve did not apply the appeal. Try it again.")

@@ -89,7 +89,7 @@ async def invalid_body(_: Request, error: RequestValidationError) -> JSONRespons
 def state() -> dict:
     # The trial first: if it says a case was entered, the graph read after it has the case.
     trial = room.trial()
-    view = memory.graph()
+    view = memory.shown_graph()
     return {
         "officers": cases.officers(view),
         "trial": trial,
@@ -135,7 +135,7 @@ def ask_clerk(body: ClerkBody) -> clerk.Answer:
 
 @app.get("/api/graph")
 def graph() -> dict:
-    view = memory.graph()
+    view = memory.shown_graph()
     trial = room.trial()
     cited: list[str] = []
     if trial:

@@ -100,6 +100,8 @@ def _fence(text: str) -> str:
 
 
 def _citations(hits: list[Hit]) -> list[Citation]:
+    """One citation per node: a long text is recalled in several parts."""
+    first = {hit.node_id: hit for hit in reversed(hits)}
     kinds = {"Statute": "statute", "Procedure": "statute", "Case": "case"}
     return [
         Citation(
@@ -108,14 +110,16 @@ def _citations(hits: list[Hit]) -> list[Citation]:
             quote=hit.text[:QUOTE_LIMIT],  # the recalled text itself, never the model's copy
             node_id=hit.node_id,
         )
-        for hit in hits
+        for hit in reversed(first.values())
         if hit.kind != "Argument"
     ]
 
 
 def _case_hit(case: Case, text: str) -> Hit:
-    note = " This case was overruled on appeal and may not be followed."
-    text += note if case.status == "overruled" else ""
+    if case.status == "overruled":
+        text += " This case was overruled on appeal and may not be followed."
+    if case.source == "sample":
+        text += " This is a sample case. The room did not decide it."
     return Hit(f"case:{case.number}", "Case", case.name, case.node.id, text, None)
 
 
