@@ -43,16 +43,31 @@
     return `The court answered with error ${status}.`;
   }
 
+  // The presenter key lives in this tab only. It goes out as a header on the four
+  // calls that run the court, and is never put in a URL or logged.
+  const PRESENTER = new Set(["/api/arraign", "/api/close", "/api/appeal", "/api/expunge"]);
+  const KEY = "court.key";
+  Court.presenter = {
+    has: () => isMock || Boolean(sessionStorage.getItem(KEY)),
+    set: (k) => sessionStorage.setItem(KEY, k),
+    forget: () => sessionStorage.removeItem(KEY),
+    // Headers carry plain ASCII only.
+    valid: (k) => /^[\x21-\x7e]{1,200}$/.test(k),
+  };
+
   async function call(method, path, body, seconds) {
     if (isMock) return Court.mock.call(method, path, body);
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), seconds * 1000);
+    const headers = body ? { "Content-Type": "application/json" } : {};
+    const key = PRESENTER.has(path) && sessionStorage.getItem(KEY);
+    if (key) headers["X-Court-Key"] = key;
     try {
       const res = await fetch(base + path, {
         method,
         signal: ctl.signal,
         cache: "no-store",
-        headers: body ? { "Content-Type": "application/json" } : {},
+        headers,
         body: body ? JSON.stringify(body) : undefined,
       });
       let data = null;
@@ -61,6 +76,12 @@
       } catch (err) {
         if (ctl.signal.aborted) throw err;
         throw new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true);
+      }
+      if (PRESENTER.has(path) && (res.status === 401 || res.status === 403)) {
+        Court.presenter.forget();
+        const err = new ApiError("The presenter key was not accepted.");
+        err.badKey = true;
+        throw err;
       }
       if (!res.ok) throw new ApiError(detailOf(data, res.status));
       return data;

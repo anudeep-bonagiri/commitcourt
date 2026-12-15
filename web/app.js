@@ -472,7 +472,7 @@
   }
 
   function docketButton(text) {
-    const b = el("button", "primary", text);
+    const b = el("button", "primary needs-key", text);
     b.type = "button";
     b.addEventListener("click", openDocket);
     return b;
@@ -694,7 +694,8 @@
       status.replaceChildren();
       return out;
     } catch (err) {
-      status.replaceChildren(el("p", "bad", err.message));
+      if (err.badKey) openPresenter(err.message);
+      else status.replaceChildren(el("p", "bad", err.message));
       return null;
     } finally {
       buttons.forEach((b) => { b.disabled = false; });
@@ -704,7 +705,7 @@
   async function openDocket() {
     const status = el("div");
     const list = el("ul", "rows");
-    openSheet("docket", "The docket: pick a commit to put on trial", status, list);
+    openSheet("docket", Court.presenter.has() ? "The docket: pick a commit to put on trial" : "The docket", status, list);
     const data = await attempt([], status, "Reading the commits.", api.docket);
     if (!data) return;
     const commits = data.commits || [];
@@ -717,7 +718,7 @@
       what.append(el("strong", "", c.subject), el("span", "dim", [c.sha.slice(0, 7), c.author,
         Number.isNaN(when.getTime()) ? c.date : when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
         c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"].join("  ·  ")));
-      const b = el("button", "primary", "Arraign");
+      const b = el("button", "primary needs-key", "Arraign");
       b.type = "button";
       b.setAttribute("aria-label", `Arraign ${c.subject}`);
       buttons.push(b);
@@ -786,14 +787,14 @@
     }).catch(() => { /* the case still reads without them */ });
 
     const status = el("div");
-    const reason = el("textarea");
+    const reason = el("textarea", "needs-key");
     reason.rows = 2;
     reason.maxLength = 500;
     reason.id = "reason";
-    const label = el("label", "", "Why should this case be overturned?");
+    const label = el("label", "needs-key", "Why should this case be overturned?");
     label.htmlFor = "reason";
-    const appeal = el("button", "primary", "Appeal");
-    const expunge = el("button", "danger", "Expunge");
+    const appeal = el("button", "primary needs-key", "Appeal");
+    const expunge = el("button", "danger needs-key", "Expunge");
     const back = el("button", "", "All cases");
     for (const b of [appeal, expunge, back]) b.type = "button";
     back.addEventListener("click", openCases);
@@ -879,6 +880,43 @@
     clerkNodes[0].querySelector("input").focus();
   }
 
+  // ---------- presenter ----------
+  function paintPresenter() { document.body.classList.toggle("presenting", Court.presenter.has()); layout(); }
+  function openPresenter(problem) {
+    paintPresenter();
+    if (Court.isMock) { openSheet("presenter", "Presenter", el("p", "", "Mock mode needs no key.")); return; }
+    const form = el("form", "ask");
+    const input = el("input");
+    input.type = "password";
+    input.autocomplete = "off";
+    input.required = true;
+    input.setAttribute("aria-label", "Presenter key");
+    const save = el("button", "primary", "Use this key");
+    const status = el("div");
+    status.setAttribute("role", "alert");
+    if (typeof problem === "string") status.append(el("p", "bad", problem));
+    form.append(input, save);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const k = input.value.trim();
+      if (!Court.presenter.valid(k)) { status.replaceChildren(el("p", "bad", "A key has plain letters, digits and symbols, with no spaces.")); return; }
+      Court.presenter.set(k);
+      input.value = "";
+      paintPresenter();
+      sheet.close();
+    });
+    const body = [el("p", "", "The key lets you put commits on trial, close the vote, and appeal or expunge a case. It stays in this tab until you close it."), form, status];
+    if (Court.presenter.has()) {
+      const out = el("button", "", "Forget the key");
+      out.type = "button";
+      out.addEventListener("click", () => { Court.presenter.forget(); paintPresenter(); sheet.close(); });
+      body.push(out);
+    }
+    openSheet("presenter", "Presenter", ...body);
+    input.focus();
+  }
+  $("open-presenter").addEventListener("click", openPresenter);
+
   $("open-docket").addEventListener("click", openDocket);
   $("open-cases").addEventListener("click", openCases);
   $("open-graph").addEventListener("click", openGraph);
@@ -889,7 +927,8 @@
       await api.close();
       await poll();
     } catch (err) {
-      complain(err);
+      if (err.badKey) openPresenter(err.message);
+      else complain(err);
     } finally {
       ev.target.disabled = false;
     }
@@ -897,7 +936,7 @@
 
   const vote = new URL("vote.html", window.location.href);
   if (Court.isMock) vote.search = "?mock=1";
-  $("phone-link").href = vote.href;
+  $("phone-link").href = $("vote-here").href = vote.href;
   $("vote-url").textContent = ["localhost", "127.0.0.1"].includes(vote.hostname)
     ? "Phones cannot open localhost. Use this computer's network address."
     : `Vote on your phone: ${vote.host}${vote.pathname}`;
@@ -946,7 +985,7 @@
       $("mock").hidden = false;
       $("mock-restart").addEventListener("click", () => { Court.mock.restart(); poll(); });
     }
-    layout();
+    paintPresenter();
     await poll();
     // No story over an outage or a running trial.
     if (state && !down && !state.trial) intro();
