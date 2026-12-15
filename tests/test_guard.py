@@ -248,7 +248,7 @@ def test_body_limit_with_and_without_a_declared_length(monkeypatch):
     assert visitor(app).post("/api/clerk", content=b"x" * 8192).status_code == 200
 
 
-def test_two_paid_jobs_at_once_and_the_presenter_goes_first(monkeypatch):
+def test_one_slot_is_always_the_presenters(monkeypatch):
     app, room = stub_court(monkeypatch)
     court = guard.Guard(app, room, PROXY, KEY, dict(guard.LIMITS))
 
@@ -258,18 +258,48 @@ def test_two_paid_jobs_at_once_and_the_presenter_goes_first(monkeypatch):
         with pytest.raises(guard.Refused) as full:
             await court._take_slot(presenter=False)
         assert full.value.status == 429
+        # Two slow clerk questions cannot keep the presenter from closing the vote.
+        await asyncio.wait_for(court._take_slot(presenter=True), 1)
         waiting = asyncio.create_task(court._take_slot(presenter=True))
         await asyncio.sleep(0.05)
         court.jobs -= 1
         with pytest.raises(guard.Refused):  # the free slot is the presenter's
             await court._take_slot(presenter=False)
         await waiting
-        court.jobs, room.phase = 0, "arguments"  # a running trial is one of the two
+        court.jobs, room.phase = 0, "arguments"  # a running trial is one of the audience's two
         await court._take_slot(presenter=False)
         with pytest.raises(guard.Refused):
             await court._take_slot(presenter=False)
 
     asyncio.run(scenario())
+
+
+def test_dropping_the_cookie_does_not_get_round_the_clerks_daily_limit(monkeypatch):
+    app, _ = stub_court(monkeypatch, COURT_CLERK_ALL_PER_DAY=3)
+    asked = [visitor(app, address=f"198.51.100.{n}").post("/api/clerk") for n in range(5)]
+    assert [answer.status_code for answer in asked] == [200, 200, 200, 429, 429]
+
+
+def test_a_full_address_does_not_lock_out_the_presenter(monkeypatch):
+    app, _ = stub_court(
+        monkeypatch, COURT_ADDRESS_DEVICES_PER_HOUR=1, COURT_ADDRESS_READS_PER_MINUTE=2,
+        COURT_ADDRESS_PAID_PER_HOUR=1, COURT_VOTES_PER_MINUTE=1,
+    )  # fmt: skip
+    assert vote(visitor(app)).status_code == 200
+    refused(vote(visitor(app)), 429)
+    assert [visitor(app).get("/api/state").status_code for _ in range(3)] == [200, 200, 429]
+    for _ in range(3):
+        for path in ("arraign", "close", "appeal", "expunge", "clerk"):
+            assert presenter(app).post(f"/api/{path}", json={}).status_code in (200, 202)
+        assert presenter(app).get("/api/state").status_code == 200
+        assert vote(presenter(app)).status_code == 200
+
+
+def test_every_path_needs_the_proxy_secret(monkeypatch):
+    app, _ = stub_court(monkeypatch)
+    for path in ("/", "/docs", "/openapi.json", "/app.js", "/api", "/nothing"):
+        refused(TestClient(app).get(path), 403)
+    assert visitor(app).get("/openapi.json").status_code == 200
 
 
 # --- Money ---------------------------------------------------------------------------
@@ -292,6 +322,20 @@ def test_402_when_the_money_is_gone(monkeypatch):
     refused(presenter(app).post("/api/arraign"), 402)
     assert presenter(app).post("/api/close").status_code == 200  # the vote can still be closed
     assert vote(client).status_code == 200
+
+
+def test_the_clerk_never_spends_the_money_kept_for_trials(monkeypatch):
+    app, _ = stub_court(monkeypatch)
+    spend("device-other", 5.9)
+    assert visitor(app).post("/api/clerk").status_code == 200
+    with budget.paid_by("device-a", keep=budget.kept_for_trials()):
+        with pytest.raises(budget.BudgetSpent):
+            budget.reserve(0.2, ["too-much"])  # a call that would reach into the 4 dollars
+        budget.reserve(0.05, ["fits"])
+    spend("device-other", 0.1)
+    refused(visitor(app).post("/api/clerk"), 402)
+    refused(presenter(app).post("/api/clerk"), 402)
+    assert presenter(app).post("/api/arraign").status_code == 202
 
 
 def test_trial_threads_are_paid_by_whoever_started_the_trial(monkeypatch):

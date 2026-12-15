@@ -79,9 +79,15 @@ def device_limit() -> float:
     return number("COURT_BUDGET_DEVICE", 5)
 
 
+def kept_for_trials() -> float:
+    """The clerk stops this many dollars before the total, so a trial can always be paid."""
+    return number("COURT_BUDGET_TRIALS", 4)
+
+
 # --- Who pays ------------------------------------------------------------------------
 
 _asking: ContextVar[str | None] = ContextVar("court_payer", default=None)
+_keep: ContextVar[float] = ContextVar("court_keep", default=0.0)
 _trial_payer: str | None = None
 
 
@@ -91,12 +97,14 @@ def payer() -> str:
 
 
 @contextmanager
-def paid_by(device: str) -> Iterator[None]:
-    token = _asking.set(device)
+def paid_by(device: str, keep: float = 0) -> Iterator[None]:
+    """Who pays for what happens inside, and how much of the total it may not touch."""
+    token, kept = _asking.set(device), _keep.set(keep)
     try:
         yield
     finally:
         _asking.reset(token)
+        _keep.reset(kept)
 
 
 def trial_paid_by(device: str | None) -> str | None:
@@ -136,7 +144,10 @@ def _room_for(db: sqlite3.Connection, who: str, dollars: float) -> None:
     own = db.execute(
         "SELECT coalesce(sum(dollars), 0) FROM ledger WHERE payer = ?", (who,)
     ).fetchone()[0]
-    if total >= total_limit() or total + dollars > total_limit():
+    limit = total_limit() - _keep.get()
+    if total >= limit or total + dollars > limit:
+        if _keep.get():
+            raise BudgetSpent("What is left of the court's budget is kept for trials.")
         raise BudgetSpent("The court has spent its whole budget, so it cannot pay for this.")
     if who != LOCAL and (own >= device_limit() or own + dollars > device_limit()):
         raise BudgetSpent("This device has used up its share of the court's budget.")

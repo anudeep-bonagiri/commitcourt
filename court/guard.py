@@ -33,9 +33,10 @@ FREE_WRONG_KEYS = 3
 LIMITS = {
     "COURT_CLERK_PER_MINUTE": 5,
     "COURT_CLERK_PER_DAY": 40,
+    "COURT_CLERK_ALL_PER_DAY": 200,
     "COURT_VOTES_PER_MINUTE": 30,
     "COURT_MAX_BODY": 8192,
-    "COURT_PAID_JOBS": 2,
+    "COURT_PAID_JOBS": 3,
     "COURT_JOB_WAIT_SECONDS": 20,
     # A whole venue can share one address, so these are generous.
     "COURT_ADDRESS_DEVICES_PER_HOUR": 300,
@@ -78,7 +79,7 @@ def install(app, room) -> None:
             f"COURT_PROXY_SECRET is set, so COURT_PRESENTER_KEY needs {MIN_KEY} characters or more."
         )
     limits = {name: budget.number(name, default) for name, default in LIMITS.items()}
-    budget.total_limit(), budget.device_limit()  # refuse to start on a limit that is no number
+    budget.total_limit(), budget.device_limit(), budget.kept_for_trials()  # refuse to start on a limit that is no number
     app.add_middleware(Guard, room=room, proxy=proxy, key=key, limits=limits)
 
 
@@ -106,6 +107,9 @@ class Guard:
         if scope["type"] == "lifespan":
             await run_in_threadpool(self._watch)
         path = scope.get("path", "")
+        if scope["type"] == "http" and self.proxy:
+            if not _same(_header(scope, "x-court-proxy"), self.proxy):
+                return await self._refuse(send, 403, "This address is not open to the public.")
         if scope["type"] != "http" or not (path == "/api" or path.startswith("/api/")):
             return await self.app(scope, receive, send)
         if not (self.proxy or self.key):
@@ -142,14 +146,15 @@ class Guard:
     # --- The order of the checks ---
 
     async def _serve(self, scope, receive, send, headers) -> None:
-        if self.proxy and not _same(_header(scope, "x-court-proxy"), self.proxy):
-            raise Refused(403, "This address is not open to the public.")
         address, path = self._address(scope), scope["path"]
         reading = scope["method"] in ("GET", "HEAD")
-        if not reading and path not in OPEN:
-            await self._check_presenter(scope, address)
+        # Whoever holds the key is never counted or locked out with the rest of the Wi-Fi.
+        presenter = self._is_presenter(scope)
+        if not (reading or presenter or path in OPEN):
+            await self._refuse_key(address)
         if (
             reading
+            and not presenter
             and self.recent.add(f"read:{address}") > self.limits["COURT_ADDRESS_READS_PER_MINUTE"]
         ):
             raise Refused(429, "Too many requests from this address, try again soon.", MINUTE)
@@ -161,12 +166,14 @@ class Guard:
         if reading:
             return await self.app(scope, self._replay(body, receive), send)
         if path == VOTE:
-            self._count(device, address, [(f"vote:{device}", "COURT_VOTES_PER_MINUTE", MINUTE)])
+            if not presenter:
+                limit = (f"vote:{device}", "COURT_VOTES_PER_MINUTE", MINUTE)
+                self._count(device, address, [limit])
             body = self._own_vote(body, device)
             scope = self._resized(scope, body)
         receive = self._replay(body, receive)
         if path in PAID or path == CLOSE:
-            return await self._paid(scope, receive, send, device, address)
+            return await self._paid(scope, receive, send, device, address, presenter)
         await self.app(scope, receive, send)
 
     # --- Who is asking ---
@@ -183,9 +190,10 @@ class Guard:
             raw = "unknown"
         return self._sign(f"address/{raw}")[:16]
 
-    async def _check_presenter(self, scope, address: str) -> None:
-        if self.key and _same(_header(scope, "x-court-key"), self.key):
-            return  # at once, even when others at this address are guessing
+    def _is_presenter(self, scope) -> bool:
+        return bool(self.key) and _same(_header(scope, "x-court-key"), self.key)
+
+    async def _refuse_key(self, address: str) -> None:
         wrong = self.recent.add(f"key:{address}")
         if wrong > self.limits["COURT_WRONG_KEYS_PER_MINUTE"]:
             raise Refused(429, "Too many wrong presenter keys, try again in a minute.", MINUTE)
@@ -279,6 +287,7 @@ class Guard:
             "vote": "You are voting too often, slow down a little.",
             "clerk-minute": "The clerk needs a moment, ask again in a minute.",
             "clerk-day": "You have asked the clerk all the questions one device gets in a day.",
+            "clerk-all": "The clerk has answered all the questions for today.",
             "new": "Too many new devices from this address, try again later.",
             "paid": "Too many requests from this address, try again later.",
         }
@@ -288,25 +297,28 @@ class Guard:
         trial = self.room.trial()
         return bool(trial) and trial.phase not in TRIAL_IS_IDLE
 
-    async def _paid(self, scope, receive, send, device: str, address: str) -> None:
+    async def _paid(self, scope, receive, send, device, address, presenter) -> None:
         path = scope["path"]
+        keep = budget.kept_for_trials() if path == CLERK else 0
         if path != CLOSE:  # a vote can always be closed: the verdict needs no money
-            budget.check(device)
-        await self._take_slot(presenter=path != CLERK)
+            with budget.paid_by(device, keep):
+                budget.check(device)
+        await self._take_slot(presenter)
         try:
             limits = [(f"paid:{address}", "COURT_ADDRESS_PAID_PER_HOUR", HOUR)]
             if path == CLERK:
                 limits += [
+                    ("clerk-all", "COURT_CLERK_ALL_PER_DAY", budget.DAY),
                     (f"clerk-minute:{device}", "COURT_CLERK_PER_MINUTE", MINUTE),
                     (f"clerk-day:{device}", "COURT_CLERK_PER_DAY", budget.DAY),
                 ]
-            # The presenter proved who they are, so the audience cannot use up their turns.
-            self._count(device, address, limits if path == CLERK else [])
+            if not presenter:
+                self._count(device, address, limits)
             if path == ARRAIGN:
                 return await self._arraign(scope, receive, send, device)
             if path == CLOSE:  # whoever started the trial pays for its ruling
                 return await self.app(scope, receive, send)
-            with budget.paid_by(device):
+            with budget.paid_by(device, keep):
                 await self.app(scope, receive, send)
         finally:
             self.jobs -= 1
@@ -320,7 +332,7 @@ class Guard:
                 trial = await run_in_threadpool(self._trial_runs)
                 # From here to the return nothing is awaited, so two requests cannot both fit.
                 first = presenter or not self.presenter_waits
-                if first and self.jobs + trial < self.limits["COURT_PAID_JOBS"]:
+                if first and self.jobs + trial < self.limits["COURT_PAID_JOBS"] - (not presenter):
                     self.jobs += 1
                     return
                 if time.monotonic() >= until:
