@@ -76,6 +76,7 @@
     if (talking !== speaker) {
       speaker = talking;
       watch(speaker);
+      lean();
       idleGlance = now + 2500;
     } else if (!speaker && now > idleGlance) {
       // Nobody speaks: now and then somebody looks around.
@@ -87,4 +88,100 @@
     }
   }
   if (!still.matches) requestAnimationFrame(frame);
+
+  // ---------- changes of state ----------
+  const stage = $("stage");
+  const main = stage.querySelector("main");
+  const OUT = "cubic-bezier(.2, .8, .25, 1)";
+  const go = (node, frames, ms, more) => node.animate(frames, { duration: ms, easing: OUT, fill: "backwards", ...more });
+  const RISE = [{ opacity: 0, transform: "translateY(18px) scale(.985)" }, { opacity: 1, transform: "none" }];
+
+  // The pieces that come and go. `seen` keeps where each one was while on show, so
+  // a copy can fade out from there while the next one comes in.
+  const pieces = ["note", "verdict", "tally", "relief", "pros", "def", "judge", "brief", "holding"].map($);
+  const SPEECH = new Set(["pros", "def", "judge", "brief", "holding"]);
+  const seen = new Map();
+  const shown = (n) => n.offsetParent !== null && getComputedStyle(n).visibility !== "hidden";
+
+  function leave(n, was) {
+    if (!n.childElementCount) return;
+    const ghost = n.cloneNode(true);
+    ghost.hidden = false;
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.classList.add("ghost");
+    ghost.classList.remove("wait");
+    Object.assign(ghost.style, { display: was.display, left: `${was.left}px`, right: "auto", top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px` });
+    main.append(ghost); // after the original, so ids still find the original first
+    go(ghost, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-10px) scale(.99)" }], 260, { fill: "forwards" }).onfinish = () => ghost.remove();
+  }
+
+  // Same paper, other words: the text changes hands and the underline slides.
+  function turnPage(from, to) {
+    for (const n of to.querySelectorAll(".name, .words, .chips, .waiting")) go(n, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 320);
+    const before = from.querySelector(".tab[aria-current]"), now = to.querySelector(".tab[aria-current]");
+    const start = before && now && to.querySelector(`[data-tab="${before.dataset.tab}"]`);
+    if (!start || start === now) return;
+    const dx = start.offsetLeft - now.offsetLeft, grow = start.offsetWidth / now.offsetWidth;
+    now.animate([{ transform: `translateX(${dx}px) scaleX(${grow})` }, { transform: "none" }], { duration: 340, easing: OUT, pseudoElement: "::after" });
+  }
+
+  let noteKey = "";
+  function settle() {
+    const came = [], went = [];
+    for (const n of pieces) {
+      const on = shown(n), was = seen.get(n);
+      if (on) {
+        const box = { left: n.offsetLeft, top: n.offsetTop, width: n.offsetWidth, height: n.offsetHeight, display: getComputedStyle(n).display };
+        if (!was) came.push(n);
+        seen.set(n, box);
+      } else if (was) {
+        went.push([n, was]);
+        seen.delete(n);
+      }
+    }
+    if (still.matches) return;
+    for (const n of came) {
+      const swap = SPEECH.has(n.id) && went.find(([o, was]) => SPEECH.has(o.id) && Math.abs(was.left - n.offsetLeft) < 4 && Math.abs(was.top - n.offsetTop) < 4);
+      if (swap) {
+        went.splice(went.indexOf(swap), 1);
+        turnPage(swap[0], n);
+      } else go(n, RISE, 380);
+    }
+    for (const [n, was] of went) leave(n, was);
+    const key = `${stage.dataset.view} ${stage.dataset.phase}`;
+    if (key !== noteKey && shown($("note")) && !came.includes($("note")))
+      [...$("note").children].forEach((c, i) => go(c, RISE, 320, { delay: i * 40 }));
+    noteKey = key;
+  }
+
+  // ---------- the camera ----------
+  function lean() {
+    const a = speaker;
+    scene.style.transform = a ? `translate(${((720 - a.x) * 0.022).toFixed(1)}px, ${((500 - a.y) * 0.02).toFixed(1)}px) scale(1.025)` : "";
+  }
+
+  // ---------- the gavel ----------
+  function dust() {
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement("i");
+      p.className = "dust";
+      const size = 10 + (i * 7) % 15;
+      Object.assign(p.style, { width: `${size}px`, height: `${size}px`, left: `${806 + (i - 4) * 7}px`, top: "360px" });
+      scene.append(p);
+      const dx = (i - 4) * 17, dy = -12 - ((i * 13) % 30);
+      go(p, [{ opacity: 0.85, transform: "scale(.4)" }, { opacity: 0.5, transform: `translate(${dx * 0.8}px, ${dy}px) scale(1.3)`, offset: 0.45 }, { opacity: 0, transform: `translate(${dx}px, ${dy * 0.7}px) scale(1.7)` }], 620 + i * 25).onfinish = () => p.remove();
+    }
+  }
+
+  // ---------- watching ----------
+  let shaking = false;
+  new MutationObserver(settle).observe(main, { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] });
+  new MutationObserver(settle).observe(stage, { attributes: true, attributeFilter: ["data-view", "data-open", "data-phase", "data-side"] });
+  new MutationObserver(() => {
+    const now = scene.classList.contains("shake");
+    if (now && !shaking && !still.matches) dust();
+    shaking = now;
+  }).observe(scene, { attributes: true, attributeFilter: ["class"] });
+  settle();
 })();
