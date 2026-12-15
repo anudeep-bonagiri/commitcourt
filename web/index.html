@@ -33,16 +33,18 @@
     <section id="pros" class="panel speech" aria-label="Prosecution"></section>
     <section id="def" class="panel speech" aria-label="Defense"></section>
     <section id="judge" class="panel speech" aria-label="The judge"></section>
+    <section id="brief" class="panel speech" aria-label="The judge, in short"></section>
+    <div id="lines" hidden></div>
     <section id="verdict" class="panel"></section>
     <section id="holding" class="panel speech" aria-label="The ruling"></section>
     <div id="relief" hidden>Already decided. Next.</div>
     <section id="tally" aria-label="The vote" hidden>
       <div class="count g"><b id="n-g">0</b><span>Guilty</span></div>
-      <div class="mid">
-        <button id="close-vote" type="button">Close the vote</button>
-        <span id="vote-url"></span>
-      </div>
       <div class="count n"><b id="n-n">0</b><span>Not guilty</span></div>
+      <div class="how">
+        <p id="vote-url"></p>
+        <button id="close-vote" type="button" class="primary">Close the vote</button>
+      </div>
     </section>
   </main>
 

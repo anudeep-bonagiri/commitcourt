@@ -56,6 +56,8 @@
     defense: { box: "def", role: "Defense", match: /defen/i, actor: "defense", x: 983 },
     instructions: { box: "judge", role: "The judge", match: /judge/i, actor: "judge", x: 720 },
   };
+  // Everything that can fill the one open panel. "brief" is the judge while the room votes.
+  const BOXES = { prosecution: "pros", defense: "def", instructions: "judge", brief: "brief", ruling: "holding" };
   function officer(match) {
     return ((state && state.officers) || []).find((o) => match.test(o.role || "")) || null;
   }
@@ -79,12 +81,15 @@
   }, 1000);
 
   // ---------- text ----------
+  // Largest text that keeps the panel above the cast. Past the smallest size the
+  // panel grows instead, so a speech is never cut.
   function fit(box) {
     const t = box.querySelector(".words");
-    if (!t || !t.clientHeight) return;
-    for (let s = 23; s >= 16; s--) {
+    if (!t || !box.offsetHeight) return;
+    const room = stage.dataset.view === "precedent" ? 270 : 388;
+    for (let s = 28; s >= 18; s--) {
       t.style.fontSize = `${s}px`;
-      if (t.scrollHeight <= t.clientHeight + 1) break;
+      if (box.offsetHeight <= room) break;
     }
   }
 
@@ -163,7 +168,7 @@
     if (box.dataset.state === "waiting" && box.dataset.trial === t.id) return;
     box.dataset.state = "waiting";
     box.dataset.trial = t.id;
-    const w = el("p", "waiting", key === "instructions" ? "Looking up earlier cases for the room. " : "Looking up the rules and preparing the argument. ");
+    const w = el("p", "waiting", key === "instructions" ? "Looking up earlier cases. " : "Preparing the argument. ");
     w.append(clock(`${t.id}.${key === "instructions" ? "instructions" : "arguments"}`));
     box.replaceChildren(panelHead(who), w);
   }
@@ -174,17 +179,14 @@
     box.dataset.state = "said";
     const words = el("div", "words");
     const chips = el("div", "chips");
-    const all = distinct(speech.citations);
-    const cites = all.slice(0, 3);
+    const cites = distinct(speech.citations);
     cites.forEach((c) => chips.append(chip(c)));
     if (!cites.length) chips.append(el("span", "none", "No rule or case cited"));
-    if (all.length > 3) chips.append(el("span", "none", `+${all.length - 3} more`));
     words.textContent = speech.text;
     box.replaceChildren(panelHead(who), words, chips);
-    const more = el("button", "more", "Read in full");
-    more.type = "button";
-    more.addEventListener("click", () => openSpeech(who.role, speech));
-    box.querySelector("header").append(more);
+    show.current = key;
+    show.picked = null;
+    layout();
     fit(box);
     if (instant) return;
     $("sr").textContent = `${who.role}: ${speech.text}`;
@@ -202,7 +204,52 @@
     })();
     await type(words, speech.text, g);
     actor.classList.remove("speaking");
-    await pause(500);
+    await pause(Math.min(6000, 1500 + speech.text.length * 10)); // time to read before the next speaker
+  }
+
+  // One line per side that is not open: who, and the rule they rely on.
+  function paintLines(view, open) {
+    const t = state.trial;
+    const keys = ["prosecution", "defense", "instructions"].filter((k) => t[k] || (k !== "instructions" && view === "args"));
+    if (view === "judge" && t.phase === "voting" && show.picked) keys.push("brief");
+    if (view === "ruling" && open !== "ruling") keys.push("ruling");
+    const items = keys.filter((k) => k !== open).map((k) => {
+      const said = t[k] && (show.done[k] || show.current === k);
+      const rule = said && distinct(t[k].citations).find((c) => c.kind === "statute");
+      const text = k === "brief" ? "in short" : k === "ruling" ? "the ruling" : !said ? "preparing" : rule ? rule.label : "no rule cited";
+      return [k, k === "brief" || k === "ruling" ? "The judge" : SPEAKERS[k].role, text];
+    });
+    const box = $("lines");
+    const key = JSON.stringify(items);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    const had = box.contains(document.activeElement);
+    box.replaceChildren(...items.map(([k, who, text]) => {
+      const b = el("button", "line");
+      b.type = "button";
+      b.setAttribute("aria-expanded", "false");
+      b.append(el("b", "", who), " ", el("span", "", text));
+      b.addEventListener("click", () => { show.picked = k; layout(); });
+      return b;
+    }));
+    if (had && box.firstChild) box.firstChild.focus();
+  }
+
+  // While the room votes the judge gets one short paragraph: whole sentences
+  // from the start of the speech. The line below it opens the full speech.
+  function paintBrief(t) {
+    const box = $("brief");
+    if (box.dataset.trial === t.id) return;
+    box.dataset.trial = t.id;
+    const sentences = t.instructions.text.match(/[^.!?]+[.!?]+(?=\s|$)["')]*|[^.!?]+$/g) || [t.instructions.text];
+    let text = "";
+    for (const x of sentences) {
+      if (text && (text + x).length > 190) break;
+      text += x;
+    }
+    const chips = el("div", "chips");
+    distinct(t.instructions.citations).forEach((c) => chips.append(chip(c)));
+    box.replaceChildren(panelHead(SPEAKERS.instructions), el("div", "words", text.trim()), chips);
   }
 
   // ---------- the ruling ----------
@@ -255,22 +302,17 @@
   function rulingWords(t) {
     const r = t.ruling;
     const byPrecedent = (t.decided_by || r.decided_by) === "precedent";
-    const parts = [];
-    if (byPrecedent && t.instructions) parts.push(t.instructions.text);
-    if (r.holding) parts.push(byPrecedent && t.instructions ? `Holding: ${r.holding}` : r.holding);
-    if (r.sentence && !/^none\.?$/i.test(r.sentence)) parts.push(`Sentence: ${r.sentence}`);
-    return parts.join("\n\n");
+    // By precedent the judge's speech is the ruling; the holding is in the case record.
+    if (byPrecedent && t.instructions) return t.instructions.text;
+    const sentence = r.sentence && !/^none\.?$/i.test(r.sentence) ? `Sentence: ${r.sentence}` : "";
+    return [r.holding, sentence].filter(Boolean).join("\n\n");
   }
 
   function paintHolding(t) {
     const box = $("holding");
     const head = panelHead({ role: "The ruling", match: /judge/i });
-    const more = el("button", "more", t.prosecution ? "See the arguments" : "Read in full");
-    more.type = "button";
-    more.addEventListener("click", () => (t.prosecution ? openArguments(t) : openSpeech("The ruling", { text: rulingWords(t), citations: (t.instructions || {}).citations })));
-    head.append(more);
     const chips = el("div", "chips");
-    distinct(t.instructions && t.instructions.citations).slice(0, 3).forEach((c) => chips.append(chip(c)));
+    distinct(t.instructions && t.instructions.citations).forEach((c) => chips.append(chip(c)));
     if (t.issue) {
       let url = null;
       try { url = new URL(t.issue.url); } catch (err) { /* no link */ }
@@ -285,6 +327,7 @@
     const words = el("div", "words", rulingWords(t));
     box.replaceChildren(head, words, chips);
     fit(box);
+    layout();
     return words;
   }
 
@@ -304,6 +347,7 @@
     $("verdict").replaceChildren();
     $("holding").replaceChildren();
     show.ruling = byPrecedent ? "precedent" : "ruling";
+    show.picked = null;
     layout();
     if (!instant) {
       $("verdict").classList.add("wait");
@@ -361,6 +405,7 @@
     if (t.phase === "failed") return "failed";
     const argued = t.prosecution || t.defense || t.phase === "arguments";
     if (!argued) return "wait";
+    if (show.done.instructions && /ruling|closed/.test(t.phase)) return "wait";
     const spoken = show.done.prosecution && show.done.defense;
     return spoken && t.phase !== "arguments" ? "judge" : "args";
   }
@@ -388,10 +433,37 @@
     }
     if (view === "args" || view === "judge") for (const k of ["prosecution", "defense"]) paintSpeech(k);
     if (view === "judge") paintSpeech("instructions");
-    if (changed) for (const id of ["pros", "def", "judge", "holding"]) fit($(id));
+    arrange(view, t);
     cast.clerk.classList.toggle("speaking", Boolean(t) && t.phase === "evidence");
     cast.judge.classList.toggle("searching", Boolean(t) && /precedent_check|instructions/.test(t.phase) && !show.queued.instructions);
     shelf.classList.toggle("searched", Boolean(t) && /precedent_check|arguments|instructions/.test(t.phase));
+  }
+
+  // Opens one panel and puts the collapsed lines in the free column.
+  function arrange(view, t) {
+    const speaking = /args|judge|ruling/.test(view);
+    $("lines").hidden = !speaking;
+    const voting = view === "judge" && t.phase === "voting";
+    let open = null;
+    if (view === "precedent") open = "ruling";
+    if (speaking) {
+      const usual = view === "ruling" ? "ruling" : view === "args" ? show.current || "prosecution"
+        : voting && show.done.instructions ? "brief" : "instructions";
+      open = show.picked || usual;
+      if (open === "brief" && !voting) open = "instructions";
+    }
+    if (open === "brief") paintBrief(t);
+    const right = view === "ruling" || view === "precedent" || (view === "args" && open === "defense");
+    const before = stage.dataset.open;
+    stage.dataset.open = open || "";
+    stage.dataset.side = right ? "right" : "left";
+    for (const k in BOXES) $(BOXES[k]).classList.toggle("open", k === open);
+    if (!speaking) return;
+    if (before !== stage.dataset.open) fit($(BOXES[open]));
+    paintLines(view, open);
+    const above = view === "ruling" ? $("verdict") : voting ? $(BOXES[open]) : null;
+    $("lines").classList.toggle("left", Boolean(above) || right);
+    $("lines").style.top = `${above ? above.offsetTop + above.offsetHeight + 12 : 88}px`;
   }
 
   function docketButton(text) {
@@ -514,10 +586,11 @@
     queue = Promise.resolve();
     $("relief").hidden = true;
     for (const a of Object.values(cast)) if (a.classList) a.classList.remove("speaking", "relieved", "searching");
-    for (const i of ["pros", "def", "judge", "holding", "verdict", "path"]) {
+    for (const i of ["pros", "def", "judge", "brief", "holding", "verdict", "path"]) {
       $(i).replaceChildren();
       $(i).classList.remove("wait");
       delete $(i).dataset.state;
+      delete $(i).dataset.trial;
     }
   }
 
@@ -743,23 +816,6 @@
   function openQuote(c) {
     openSheet("quote", c.label, el("p", "dim", { statute: "From the court's rules", case: "From the record of past cases", evidence: "From the evidence" }[c.kind] || ""),
       el("blockquote", "", c.quote || "No quoted text came with this citation."));
-  }
-
-  function speechBody(speech) {
-    const d = el("div", "full");
-    d.append(el("p", "long", speech.text));
-    distinct(speech.citations).forEach((c) => d.append(chip(c)));
-    return d;
-  }
-  function openSpeech(title, speech) { openSheet("speech", title, speechBody(speech)); }
-  function openArguments(t) {
-    const two = el("div", "two");
-    for (const [title, s] of [["Prosecution", t.prosecution], ["Defense", t.defense]]) {
-      const d = el("section");
-      d.append(el("h3", "", title), s ? speechBody(s) : el("p", "dim", "No argument was made."));
-      two.append(d);
-    }
-    openSheet("arguments", "The arguments", two);
   }
 
   async function openGraph() {
