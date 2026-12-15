@@ -72,6 +72,8 @@ make test     # throwaway stores and a stub model. No paid calls
 
 A trial needs a model. Put `LLM_PROVIDER`, `LLM_MODEL`, `LLM_ENDPOINT`, `LLM_API_KEY` and the `EMBEDDING_*` settings in an env file outside the repo, and point `COURT_ENV_FILE` at it.
 
+The prosecution can run on another model through AIsa: set `AISA_API_KEY`, and set `COURT_PROSECUTION_MODEL` to `grok-4.20-0309-non-reasoning` or `grok-4.3`. This is off by default, and it was off in every run we report here.
+
 | Variable | Meaning |
 |---|---|
 | `COURT_DOCKET_REPO` | The repo whose commits are tried. Default: this one |
