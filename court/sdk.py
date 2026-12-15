@@ -15,6 +15,7 @@ from court.memory import Hit, Link, Node
 
 QUOTE_LIMIT = 280
 EVIDENCE_PARTS = 16  # enough for the longest diff and prompt the docket lets in
+LAW_PARTS = 4  # the passages of the law closest to the evidence, not all of it
 SOURCE_ID = re.compile(r"\[(?=\s*s\s*\d)", re.I)  # the opening bracket of [S9]
 Side = Literal["prosecution", "defense"]
 
@@ -211,7 +212,7 @@ def charge(commit: Commit) -> Charge:
     if not evidence:
         raise CourtError("The court's memory returned no evidence, so there is nothing to try.")
     by_meaning = "\n".join(hit.text for hit in evidence)
-    rules = [hit for hit in memory.recall(by_meaning, [LAW], 20) if hit.kind == "Statute"]
+    rules = [hit for hit in memory.recall(by_meaning, [LAW], LAW_PARTS) if hit.kind == "Statute"]
     if not rules:
         raise CourtError("The court's memory returned no statute, so there is nothing to charge.")
     sources = Sources([*rules, *evidence])
