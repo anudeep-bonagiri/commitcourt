@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XZXK8PCCX5CB7BMN26430Y",
+  "session_id": "e989c80c-44f1-4ff3-9c44-8e73acef32c4",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:17:07.01301Z",
+  "branch": "live",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "scripts/rehearse.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "a2a15035e84f",
+  "compact_transcript_start": 0,
+  "session_token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 112511,
+    "cache_read_tokens": 980584,
+    "output_tokens": 26774,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 33,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 5,
+      "key_context": 0,
+      "pii": 18,
+      "provider_token": 0,
+      "shell_stdin": 0
+    },
+    "pii": {
+      "EMAIL": 16,
+      "IP": 2,
+      "PHONE": 0
+    }
+  }
+}
