@@ -11,7 +11,7 @@ export EMBEDDING_MODEL ?= sentence-transformers/all-MiniLM-L6-v2
 export EMBEDDING_DIMENSIONS ?= 384
 endif
 
-.PHONY: run load test docket ask live stop-live restart-server rehearse
+.PHONY: scan run load test docket ask live stop-live restart-server rehearse
 
 run:  ## start the web API (and the UI, once web/ exists) on http://localhost:$(PORT)
 	$(PY) -m uvicorn server:app --host $(HOST) --port $(PORT)
@@ -39,3 +39,7 @@ restart-server:  ## the demo's restart: kill -9 the live server, start it on the
 
 rehearse:  ## the whole demo on a new store with the real model (metered)
 	$(PY) scripts/rehearse.py
+
+scan:  ## scan our code and the packages with Snyk (needs a free Snyk sign-in; exits 1 when it finds something)
+	snyk code test
+	snyk test --file=requirements.txt --package-manager=pip --command=$(PY)
