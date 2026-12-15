@@ -1,0 +1,89 @@
+Read CLAUDE.md, judge.md and web/README.md first. Turn web/ from the old Grudge town into the Commit Court screen. Check `date`: first working commit by 2:45 PM PT, stop by 3:05 PM. Only edit files under web/. No build step, plain JS and CSS, as now.
+
+Who looks at it: judges at a table and a room looking at a projector, for about three minutes. They must see, without explanation: which commit is on trial, what each side argued, which rule or earlier case each argument cites, the vote, and then the judge citing the room's own earlier case after a restart.
+
+Build:
+- index.html, the court screen: the docket of commits to arraign, the trial with prosecution and defense side by side, citations shown as readable chips that open the quoted text, the judge's instructions, the live tally, and the list of past cases with the room's own cases clearly separate from the sample ones. A memory graph view that lights up the cited nodes (graph.js can be adapted).
+- vote.html, for phones: the commit, two large buttons, and the current choice. Keep the voter id in localStorage.
+- Appeal and expunge on a case, and a box to ask the clerk.
+- Honest states: waiting (with elapsed time, since arguments can take a minute), failed with the server's detail, and empty.
+- Mock data only with ?mock=1, clearly labelled MOCK on screen. If the API is unreachable, say so. Never fall back to fake data by itself.
+
+Design: a very animated illustrated courtroom that fills the screen. The text must still be readable from across a room at 1440x900.
+- The room (our own SVG, do not copy or download any image): seen from the back of the gallery, flat illustration. Warm brown wood panelling with pilasters, a round seal with scales in the centre wall, the judge's bench under it, a jury box on the left, the clerk's desk on the right, a low rail with swing gates, and rows of dark wooden pews in the foreground.
+- The cast are blocky pixel creatures drawn in code: flat colour, square black eyes, stubby arms and legs. The defendant is a coral one standing in the dock. The prosecutor is black and white with a slashed-ring badge. The defense is a third colour. The judge is bigger, on the bench, with a fleece vest over the robe, earbuds, and a cold brew can used as a gavel.
+- The audience is more of these creatures in the pews, in mixed colours. Each real vote makes one creature stand and raise a guilty or not guilty paddle. Never show more votes than the API reports.
+- Motion follows real events: creatures idle and blink; the speaker moves and their words type out; a cited rule or case flies from the record shelf to the speaker; the defendant sweats as guilty votes come in; the can slams and the room shakes on a verdict. When the server restarts (started_at changes), the lights go out and come back, and the record shelf is still full.
+- The key moment is a ruling by precedent: draw the path on screen, new commit to broken rule to earlier case, then the slam, the case name, and the measured seconds.
+- Use transform and opacity, keep it smooth, and honour prefers-reduced-motion. Clicking skips any typing animation.
+- Plain words, few of them. No gradients used as decoration, no glass cards, no invented statistics, no marketing copy. Remove the 3D town, every Grudge and Hollowbrook name, and unused files. Insert API text as text, never as HTML. Keep a strict Content-Security-Policy. No em dashes.
+- vote.html on phones stays simple and fast: the commit, two big buttons, one creature that reacts.
+
+Check it by running it with ?mock=1 and confirming there are no console or syntax errors with the tools you have (at least `node --check`). Say plainly what you could not check in a browser.
+
+Git: branch anudeep/courtroom-ui, small commits, plain messages with reasons in the body, no co-author trailer. Do not push, merge or switch branches. Do not read any .env file: this transcript is published.
+
+# Commit Court API contract
+JSON everywhere. Errors are {"detail": "..."} with a 4xx or 5xx status. One trial at a time.
+
+Citation = {"kind": "statute"|"case"|"evidence", "label": str, "quote": str, "node_id": str|null}
+Speech   = {"text": str, "citations": [Citation]}
+Commit   = {"sha": str, "subject": str, "author": str, "date": str, "checkpoint_id": str|null}
+Case     = {"number": int, "title": str, "statute": str, "guilty": int, "not_guilty": int, "verdict": "GUILTY"|"NOT GUILTY", "holding": str, "sentence": str, "source": "sample"|"room", "status": "entering"|"entered"|"overruled"|"failed"}
+Trial    = {"id": str, "phase": "evidence"|"arguments"|"instructions"|"voting"|"ruling"|"closed"|"failed", "commit": Commit, "prosecution": Speech|null, "defense": Speech|null, "instructions": Speech|null, "tally": {"guilty": int, "not_guilty": int}, "ruling": Case|null, "issue": {"opened": bool, "url": str|null, "reason": str}|null, "error": str|null}
+
+GET  /api/state    -> {"officers": [{"role","name","emoji"}], "trial": Trial|null, "cases": [Case], "started_at": str}
+GET  /api/docket   -> {"commits": [Commit]}
+POST /api/arraign  {"sha"}                      -> Trial (202; the phases then run in the background, poll /api/state every 2 s)
+POST /api/vote     {"voter": uuid, "guilty": bool} -> {"tally"}   (one vote per voter, changeable until closed)
+POST /api/close    {}                           -> Trial (the tally decides, a tie acquits)
+GET  /api/graph    -> {"nodes": [{"id","label","type"}], "edges": [{"source","target","label"}], "highlight": [node id]}  (no LLM call)
+POST /api/appeal   {"number", "reason"}         -> Case
+POST /api/expunge  {"number"}                   -> {"expunged": int}
+POST /api/clerk    {"question"}                 -> {"answer", "checkpoint_id", "sources": [str]}
+
+
+# Change 1: the judge applies precedent (from the product owner, 2:20 PM)
+
+The demo: the room convicts the coding agent for skipping tests in one commit. We kill the app and restart it. A new commit skips tests in a different file. The judge has never seen it, finds the rule it broke, follows that rule in the graph to the room's earlier case, rules guilty without a new vote, and cites "People v. checkpoint XXXX".
+
+This replaces "the model never decides guilt" and "the verdict is the room's vote and nothing else" wherever they appear:
+- The room makes the law. With no room case under the rule, the full trial runs and the room votes. A tie acquits.
+- The judge applies it. After evidence, the judge does one quick check: recall which statute the evidence breaks, then recall the room's cases connected to that statute. If there is an entered room case under the same statute that is not overruled or expunged, the judge rules at once and must cite it. The judge may also acquit, with reasons, if the evidence does not support the charge.
+- Sample cases never allow a ruling without a vote. Only the room's own cases do.
+- Server code must check that the cited case is real, is a room case, is under the same statute and is still in force. If any check fails, hold the full trial.
+- The link must come from the graph (case, charged under, statute), not only from similar wording. Return the path so the UI can show it: new commit, statute, earlier case.
+- An appeal overturns the case (improve). After that the judge may no longer rule alone on it, and says it was overruled.
+
+Case names: "People v. checkpoint XXXX", where XXXX is the LAST four characters of the checkpoint id. Entire ids are time-ordered, so the first characters are the same for everything made today. With no checkpoint, use "People v. commit" and the short sha.
+
+Contract additions:
+- Case: "name": str, "decided_by": "room"|"precedent", "cites": [case number]
+- Trial: "decided_by": "room"|"precedent"|null, "path": [{"id","label","type"}], "seconds": number|null (measured time from arraignment to ruling)
+- Trial.phase gains "precedent_check", between "evidence" and "arguments". With a precedent ruling the trial goes precedent_check, ruling, closed.
+- The docket reads the repo in COURT_DOCKET_REPO, or this repo when it is not set. A small separate sample repo with the test-skipping commits is being prepared.
+
+# The judge
+The judge is an invented character: The Honorable Max Runway, a San Francisco founder turned investor who merges 40 agent-written pull requests a day without reading them, and has been burned by it. Fleece vest over the robe, earbuds in, a can of cold brew for a gavel. Dry and funny, in startup talk, one joke per speech at most, and the rule, the case and the vote must always be stated plainly. Max is also the user this product helps. Never name, quote or depict a real person, and never label a character as a real AI product.
+
+---
+
+You were stopped only to give you this change. Your files are as you left them (api.js, cast.js written, scene.js removed). Carry on with the original brief, with the change below applied; where they conflict, the change wins. Redraw the judge in cast.js first. Commit early. First working commit by 2:45 PM PT.
+
+Change 2 from the product owner: the judge is now Justice Jensen, replacing Max Runway everywhere. Finish the step you are on, then apply this.
+
+WHO: "The Honorable Justice Jensen", an affectionate parody of a famous chip-company CEO. Shiny black leather jacket over the robe, glasses, silver hair, a glowing graphics card used as the gavel. First name only. No surname, no company name or logo, no real quotes, nothing presented as a fact about a real person, no jokes about ethnicity, accent, health or crime. Show a small line on the court screen and in the README: "Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone."
+
+STORY (intro, under 12 seconds, skippable, three short captions):
+1. "Justice Jensen loves one thing: building."
+2. "But everyone wants something. Chips. Keynotes. Approvals. Last night at 3 AM, Justice Jensen got caught approving 40 agent commits without reading one."
+3. "So tonight the room judges too. The court remembers every verdict, so nobody has to carry it alone."
+The 40 is part of the fiction. Never present it as a measured statistic.
+
+ROLE: Justice Jensen and the room judge together. The room votes when a rule has no case yet. Once the room has decided, Justice Jensen can carry the rest alone by citing the room's case. That is also the pitch: one human decision, reused on every later commit that breaks the same rule. After a ruling by precedent, show relief: shoulders drop, jacket sparkles, "Already decided. Next."
+
+VOICE: warm, confident, keynote cadence, dry jokes about scale and shipping. At most one joke per speech. The rule, the case and the vote are always stated plainly. Voice goes in the role prompt; no statute, case or verdict may.
+
+SAN FRANCISCO, in the pictures more than the text: fog and the bridge through the courtroom window with a driverless car passing now and then; in the pews a founder in a fleece vest, someone on a laptop in a hoodie, someone holding a matcha, a dog in a startup T-shirt. No real company names or logos. The creature with the slashed-ring badge stays the prosecutor.
+
+PRIORITY: the working trial, the restart and the ruling by precedent come first. Cut decoration before cutting any of those.
