@@ -126,17 +126,20 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 #relief { position: absolute; z-index: 3; left: 592px; width: 256px; text-align: center; top: 398px; background: #f6cd68; border-radius: 99px; box-shadow: var(--soft); padding: 11px 0; font-size: 20px; font-weight: 800; white-space: nowrap; }
 
 /* ---- vote ---- */
-#tally { position: absolute; z-index: 7; left: 860px; top: 88px; width: 556px; height: 374px; display: grid; grid-template: 1fr 1fr / 214px 1fr; background: var(--paper); border: 4px solid var(--ink); border-radius: 10px; overflow: hidden; }
-.count { grid-column: 1; color: #fff; text-align: center; font-size: 28px; font-weight: 800; line-height: 1.1; padding-top: 4px; }
-.count b { display: block; font-size: 134px; line-height: 1; font-variant-numeric: tabular-nums; }
-.count.g { background: var(--guilty); } .count.n { background: var(--clear); }
-.how { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6px 12px; font-size: 18px; font-weight: 700; line-height: 1.25; }
-#qr { width: 240px; height: 240px; background: #fff; margin-bottom: 2px; }
+/* Two blocks share the top row by the share of votes; motion.js sets the columns. */
+#tally { position: absolute; z-index: 7; left: 860px; top: 88px; width: 556px; height: 374px; padding: 16px; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); display: grid; grid-template: 122px 1fr / 1fr 1fr; gap: 12px; }
+.count { position: relative; z-index: 0; color: #fff; text-align: center; font-size: 20px; font-weight: 700; line-height: 1; padding-top: 8px; white-space: nowrap; }
+.count::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 16px; }
+.count b { display: block; font-size: 80px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.count .old { position: absolute; left: 0; right: 0; top: 8px; font-size: 80px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.count.g::before { background: var(--guilty); } .count.n::before { background: var(--clear); }
+.how { position: relative; grid-column: 1 / -1; min-height: 0; padding-left: 232px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.how:has(#qr[hidden]) { padding-left: 0; align-items: center; text-align: center; }
+#qr { position: absolute; left: 0; top: 0; width: 208px; height: 208px; padding: 4px; background: #fff; border-radius: 16px; box-shadow: 0 1px 8px rgba(74, 40, 12, .14); }
 #qr svg { display: block; width: 100%; height: 100%; }
-#qr[hidden] + #vote-url { font-size: 24px; }
-#vote-address { font-size: 19px; }
+#vote-address { font-size: 20px; overflow-wrap: anywhere; }
 #vote-address:empty { display: none; }
-.how button, #vote-here { font-size: 18px; margin-top: 6px; padding: 5px 14px; }
+.how button, #vote-here { font-size: 20px; }
 
 /* ---- shelf ---- */
 .shelf { position: absolute; left: 1222px; top: 486px; width: 190px; height: 138px; background: #553315; border: 6px solid #754a24; border-radius: 12px; box-shadow: 0 8px 14px rgba(58, 28, 6, .35); }
@@ -173,14 +176,15 @@ body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-h
   #mini { display: grid; gap: 18px; padding: 22px 18px 90px; font-size: 18px; line-height: 1.4; }
   #mini h1 { font-size: 34px; line-height: 1.1; margin: 0; }
   #mini small { font-size: 15px; color: var(--dim); }
-  #mini-case { border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); padding: 14px 0; overflow-wrap: anywhere; }
+  #mini-case { background: #fff; border-radius: 18px; box-shadow: 0 2px 14px rgba(74, 40, 12, .12); padding: 18px; overflow-wrap: anywhere; }
   #mini-case > * { display: block; }
   #mini-case strong { font-size: 26px; line-height: 1.2; }
   #mini-case .result { font-size: 40px; line-height: 1.2; font-weight: 900; }
-  #mini-count { display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; overflow: hidden; }
+  #mini-count { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #mini .count { grid-column: auto; font-size: 20px; padding: 10px 0 14px; }
   #mini .count b { font-size: 72px; }
-  #mini-vote { display: block; background: var(--dark); color: #fff; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; padding: 20px; border-radius: 10px; }
+  #mini-vote { display: block; background: var(--dark); color: #fff; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; padding: 20px; border-radius: 999px; transition: transform .12s ease-out; }
+  #mini-vote:active { transform: scale(.97); }
   #mini .watch { display: block; margin: 0; background: none; color: var(--ink); text-align: center; }
   #mini .watch[hidden] { display: none; }
   #mock { right: 0; font-size: 15px; padding: 8px 12px; }

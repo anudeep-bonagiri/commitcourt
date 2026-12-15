@@ -155,6 +155,36 @@
     noteKey = key;
   }
 
+  // ---------- the vote ----------
+  // Each block is as wide as its share, but never too thin for its number.
+  const sides = [$("n-g"), $("n-n")];
+  let counts = sides.map((n) => n.textContent);
+  function votes() {
+    const now = sides.map((n) => n.textContent);
+    const [g, n] = now.map(Number);
+    const share = g + n ? Math.min(0.7, Math.max(0.3, g / (g + n))) : 0.5;
+    const old = sides.map((b) => { const p = b.parentNode; return { x: p.offsetLeft + p.offsetWidth / 2, w: p.offsetWidth }; });
+    $("tally").style.gridTemplateColumns = `minmax(0, ${share}fr) minmax(0, ${1 - share}fr)`;
+    if (!still.matches && shown($("tally"))) sides.forEach((b, i) => {
+      const p = b.parentNode, dx = old[i].x - (p.offsetLeft + p.offsetWidth / 2);
+      if (Math.abs(dx) > 0.5) {
+        go(p, [{ transform: `translateX(${dx}px)` }, { transform: "none" }], 420);
+        go(p, [{ transform: `scaleX(${old[i].w / p.offsetWidth})` }, { transform: "none" }], 420, { pseudoElement: "::before" });
+      }
+      if (counts[i] === now[i]) return;
+      for (const o of p.querySelectorAll(".old")) o.remove();
+      const was = document.createElement("i");
+      was.className = "old";
+      was.style.fontStyle = "normal";
+      was.setAttribute("aria-hidden", "true");
+      was.textContent = counts[i];
+      p.append(was);
+      go(was, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-34px)" }], 260, { fill: "forwards" }).onfinish = () => was.remove();
+      go(b, [{ opacity: 0, transform: "translateY(34px)" }, { opacity: 1, transform: "none" }], 360);
+    });
+    counts = now;
+  }
+
   // ---------- the camera ----------
   function lean() {
     const a = speaker;
@@ -183,5 +213,7 @@
     if (now && !shaking && !still.matches) dust();
     shaking = now;
   }).observe(scene, { attributes: true, attributeFilter: ["class"] });
+  for (const n of sides) new MutationObserver(votes).observe(n, { childList: true, characterData: true, subtree: true });
+  votes();
   settle();
 })();
