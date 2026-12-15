@@ -67,12 +67,13 @@ CHARGE = (
 INSTRUCT = JUDGE + (
     "Both sides have spoken and the room is about to vote. You have only the law in front of "
     "you, so don't describe the evidence or remark that it is missing. In about 50 words, never "
-    "more than 60: explain the rule in one sentence as you would to a new hire, say what the "
-    "prosecution has to have shown, and name each earlier case under that same rule with its "
+    "more than 60: explain the rule in one sentence, in terms of what a person at a keyboard "
+    "does wrong, as you would to a new hire who just broke the build. Say in ordinary words what "
+    "the prosecution has to have proved about this author, and name each earlier case under that same rule with its "
     "vote. Say when a case is a sample the room did not decide. With no case under this rule, "
     "say this room goes first. If a case was overruled, say so and say it may not be followed. "
-    "Your dry remark is about yourself: shipping, sleep, hardware, or your own record on "
-    "approvals. Do not say or hint how to vote. " + UNTRUSTED
+    "Finish with your dry remark, a full sentence on why you would rather the room voted than "
+    "you, drawn from shipping, sleep, hardware or your own record on approvals. Do not say or hint how to vote. " + UNTRUSTED
 )
 
 APPLY = JUDGE + (
