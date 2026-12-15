@@ -1,6 +1,6 @@
 # Submission: Commit Court
 
-Each section is one field. The last two sections are for us, not for the form. Text marked **[GAP: ...]** must be filled in or deleted before we paste it.
+Each section is one field, ready to paste.
 
 ## Project name
 
@@ -8,7 +8,7 @@ Commit Court
 
 ## One line
 
-A team votes once on a bad commit, and an AI judge applies that decision to the next one, citing the case.
+Vote once on a commit. Next time, the judge cites you.
 
 ## Team
 
@@ -18,19 +18,24 @@ Anudeep Bonagiri and Shrithik (GitHub: shrithik2007)
 
 4, AI Code Review and Governance
 
-## Problem
+## Links
 
-AI agents write more commits than a team can read closely. Reviewers often cannot see why the code was written, so risky changes slip through. And when a team does settle something, such as "we do not skip failing tests", the decision stays in one old review. The next reviewer starts the argument again.
+- Live: https://commit-court.vercel.app
+- Code: https://github.com/anudeep-bonagiri/commitcourt
+- Decision checkpoint: `01M9XX81DC00DHPSRD626BM9GR`
+- **VIDEO LINK GOES HERE, or delete this line**
 
-Our user is a team that reviews commits written with coding agents.
+## Summary
 
-## What we built
+Commit Court puts a commit on trial. Two AI lawyers argue over it and the people in the room vote. Cognee keeps the verdict as a case. The next commit that breaks the same rule needs no vote: an AI judge rules on it and has to cite the room's case.
 
-Commit Court puts a commit on trial. Two AI lawyers argue over it, using its diff and the prompt behind it. The room votes guilty or not guilty, and the verdict is saved in Cognee as a case.
+**The problem.** AI agents write more commits than a team can read closely, and the reviewer often can't see why the code was written. When a team does settle something, like "we don't skip failing tests", the decision stays in one old review. The next reviewer starts the argument again. Courts write the decision down and make the next judge cite it. We did the same for code review.
 
-When a later commit breaks the same rule, the AI judge finds the room's case in the graph and rules with no new vote. It must name the case. This works after the server has been killed and started again. If the decision turns out to be wrong, the presenter can overturn the case with a written reason, or remove it. That is one request, not a second vote.
+**How it works.** The court reads the commit's diff and the prompt behind it, which Entire saved. It recalls its rules from Cognee, picks the one the commit most clearly breaks, and follows the links in the graph to any case this room already decided under that rule. If there is none, the lawyers argue and the room votes. If there is one, the judge may rule right away and must name the case.
 
-Measured with the real model: **[GAP: seconds from arraignment to the vote]** for a commit with no earlier case, **[GAP: seconds to restart]** to restart the server, and **[GAP: seconds for the ruling by precedent]** for the next commit, with no vote. **[GAP: number of runs]** runs, listed in `docs/measurements.md`.
+The room makes the law. The judge only applies it. Before a conviction by precedent, code reads the graph again and checks that the case is real, was voted on by the room, is under the same rule and is still in force. We don't ask the model to be careful.
+
+**What we saw.** In one full run through the public site with the real model, the room convicted a commit that skipped a failing test, 4 to 1. We killed the server with `kill -9`. It was back in 5.1 seconds with the case on record. A second commit, in another file, marked a failing test as expected to fail. The judge found it guilty in 7.6 seconds with no vote, and cited the room's case. All our runs are in `docs/measurements.md`.
 
 Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone.
 
@@ -47,22 +52,22 @@ All sources are sample data or come from our own build. They go into one Cognee 
 
 ## How the agent uses memory at runtime
 
-Reads, all through `cognee.recall`:
+It reads through `cognee.recall`:
 
-- The charge: the evidence of this commit, then the rules closest to it (`charge` in `court/sdk.py`).
-- The precedent check: the court follows the link in the graph from that rule to the room's cases (`court/precedent.py`). Just before the ruling takes effect, the graph is read again to check that the case is still in force.
-- The arguments: each lawyer recalls the rule, the evidence, past cases and their own private notes (`argue` in `court/sdk.py`).
-- The judge's instructions and the written ruling (`instruct` and `write_holding` in `court/sdk.py`).
-- The clerk's answers about how the court was built (`court/clerk.py`).
+- The charge: the evidence of this commit, then the rules closest to it in meaning.
+- The precedent check: the links from that rule to the room's cases, and the procedure that lets the judge rule alone.
+- The arguments: the rule, the evidence, past cases and each lawyer's own private notes.
+- The judge's instructions and the written ruling.
+- The clerk's answers about how the court was built.
 
-Writes:
+It writes:
 
-- Evidence, when a commit is put on trial.
-- The verdict and both lawyers' notes, after the ruling. The court reads the case back before it calls it entered.
+- The evidence, when a commit is put on trial.
+- The verdict and both lawyers' notes, after the ruling. The court reads the case back before it calls it on the record.
 - An appeal: feedback on the case, then `cognee.improve`, then a link that marks the case as overruled.
 - An expungement: `cognee.forget` on the case, its appeal and the notes on it.
 
-We write with `cognee.add` and our own Cognee pipeline, so the links between a case and its rule are exact and no model guesses them.
+We write with `cognee.add` and our own Cognee pipeline, so the link between a case and its rule is exact and no model guesses it.
 
 Without recall there is no trial. The court stops because it has no evidence and no rules. `tests/test_cognee_off.py` checks this.
 
@@ -80,46 +85,26 @@ Without recall there is no trial. The court stops because it has no evidence and
 entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
 ```
 
-We planned to let a language model read each verdict and work out which rule it belonged to, but the model account had no balance, and a trial run showed that Cognee can store exact nodes and links without a model. So the court now writes the link from a case to its rule itself, because the judge convicts on that link and a guess is not good enough.
+We planned to let a language model read each verdict and work out which rule it belonged to, but the model account had no balance, and a trial run showed that Cognee can store exact nodes and links without a model. So the court writes the link from a case to its rule itself, because the judge convicts on that link and a guess is not good enough.
 
-The code that came out of it is commit `706de66`. The checkpoint is attached to commit `5407bf5`, made 8 seconds earlier in the same session, and its full transcript holds the whole decision. The write-up is `data/checkpoint_01M9XX81DC00DHPSRD626BM9GR.md`.
+The code that came out of it is commit `706de66`. The checkpoint is attached to commit `5407bf5`, made 8 seconds earlier in the same session.
 
-## Bonus criteria we claim
+## Bonus criteria
 
 | Bonus | What we did | Proof |
 |---|---|---|
 | Your app explains its own development | The clerk answers from our decision checkpoint and names its ID | `court/clerk.py`, `data/checkpoint_01M9XX81DC00DHPSRD626BM9GR.md` |
-| Memory that learns | An appeal sends feedback through `cognee.improve`. The judge stops following that case | `appeal` in `court/sdk.py`, `weaken` in `court/memory.py`, `tests/test_precedent.py` |
+| Memory that learns | An appeal sends feedback through `cognee.improve`, and the judge stops following that case | `court/sdk.py`, `court/memory.py`, `tests/test_precedent.py` |
+| Cognee MCP server | Our own MCP server lets a coding agent ask the court's memory before it commits. It only reads, and it is not Cognee's own server | `court/mcp_server.py`, `docs/MCP.md`, `tests/test_mcp.py` |
 | Ontology grounding | Our own ontology of commits, rules, cases and appeals. Anything outside it is refused | `data/court_ontology.owl`, `court/ontology.py` |
-| Multi-agent shared memory | Two lawyers and a judge share one graph. Each lawyer's recall covers only their own notes | `court/sdk.py`, `tests/test_isolation.py` |
-| Visible memory | The screen draws the graph as a 3D map where items with similar meaning sit close together. It lights what was cited and opens the source text of each citation | `web/graph.js`, `court/meaning.py`, `/api/graph` in `server.py` |
+| Multi-agent shared memory | Two lawyers and a judge share one graph. Each lawyer recalls only their own notes | `court/sdk.py`, `tests/test_isolation.py` |
+| Agent actions, not just answers | A guilty verdict opens a GitHub issue with the rule, the vote and the case it follows. This is on in the live court | `court/actions.py`, `court/trial.py`, `tests/test_sentence.py` |
+| Visible memory | The screen draws the graph as a 3D map where items with similar meaning sit close together, and lights what was cited | `web/graph.js`, `court/meaning.py` |
+| Secure the app | We scanned with Snyk and fixed three code findings. What is still open is listed | `docs/SECURITY.md` |
 
-## Working prototype
+## What it does not do
 
-https://commit-court.vercel.app
-
-**[GAP: confirm the address opens, and that the forwarder in `deploy/vercel/` and the guard in `court/guard.py` are merged]**
-
-The page forwards requests to our laptop, which holds the memory and the model key. When the laptop is off, the page says the court cannot be reached and offers an example trial with invented data. We also demo it locally. How to run it is in `README.md`.
-
-## Source code
-
-https://github.com/anudeep-bonagiri/commitcourt
-
-## Not done
-
-- **Agent actions.** The code that opens a GitHub issue is written and tested with a stand-in for `gh` (`court/actions.py`). Trials do not call it, so we do not claim it.
-- **Cognee MCP server.** **[GAP: not merged yet. When it is, move it to the bonus table with `court/mcp_server.py` as proof. Otherwise write "Not built".]**
-- **Entire Trail with review agents.** Not opened.
-- **Secure the app.** We scanned with Snyk. The report is `docs/SECURITY.md`. **[GAP: the report is not merged yet, and it lists open findings. Claim this bonus only for findings that were fixed.]**
-- **Isolation** is by node set, for the lawyers' notes. There are no separate users or tenants.
-- **The lower weight** that `improve` gives an overturned case is stored, but our recall does not sort by it. The judge stops following the case because of the link the appeal adds.
-
-## Before we press submit
-
-- [ ] The repo is public, and opens in a private browser window.
-- [ ] It is mirrored on Entire, and the checkpoints are pushed.
-- [ ] No text marked GAP is left above.
-- [ ] The highlight command above works from a fresh clone.
-- [ ] `docs/measurements.md` is there.
-- [ ] This file still matches the code. Move a "Not done" line up only when it has been seen working.
+- It does not block a merge or comment on a pull request.
+- We did not open an Entire Trail.
+- Lawyers' notes are kept apart by node set. There are no separate users or tenants.
+- `improve` stores a lower weight for an overturned case, but our recall does not sort by it. The judge stops following the case because of the link the appeal adds.
