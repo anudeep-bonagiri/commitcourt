@@ -72,6 +72,8 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .tab[aria-current] { color: var(--ink); font-weight: 800; }
 .tab[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 2px; background: #d99a1e; transform-origin: 0 50%; }
 .speech .words { flex: 1; min-height: 0; overflow: auto; line-height: 1.32; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: none; }
+.words code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88em; }
+.words code span:not(.unsaid) { background: #f1e3c6; border-radius: 4px; }
 .speech .waiting { font-size: 22px; }
 .unsaid { opacity: 0; }
 .speech::after { content: ""; display: none; position: absolute; width: 54px; height: 30px; background: var(--paper); clip-path: path("M0 0C15 2 22 12 24 27Q26 31 28 27C31 13 39 2 54 0Z"); bottom: -28px; }

@@ -122,29 +122,54 @@
     t.style.maxHeight = `${Math.floor(t.clientHeight / line) * line}px`;
   }
 
+  // `name` in a speech is shown as code, without the backticks. Text nodes only.
+  // Each part has its said and unsaid half, so typing never moves a word.
+  function prose(node, text) {
+    const parts = [];
+    let at = 0;
+    String(text).split(/`([^`\n]+)`/).forEach((t, i) => {
+      if (!t) return;
+      const part = { t, at, on: el("span", "", t), off: el("span", "unsaid") };
+      const box = el(i % 2 ? "code" : "span");
+      box.append(part.on, part.off);
+      parts.push(part);
+      at += t.length;
+    });
+    node.replaceChildren(...parts.map((x) => x.on.parentNode));
+    return { parts, length: at };
+  }
+  const plain = (text) => String(text).replace(/`([^`\n]+)`/g, "$1");
+
   // Types into a box already sized for the whole text, so nothing jumps.
   async function type(node, text, g) {
-    const on = el("span");
-    const off = el("span", "unsaid");
-    node.replaceChildren(on, off);
-    on.textContent = text;
+    const { parts, length } = prose(node, text);
     if (still.matches) return;
     let skipped = false;
     const end = () => { skipped = true; };
     skips.add(end);
+    const upTo = (n) => {
+      let last = parts[0];
+      for (const x of parts) {
+        const k = Math.max(0, Math.min(x.t.length, n - x.at));
+        if (k) last = x;
+        if (x.k === k) continue;
+        x.k = k;
+        x.on.textContent = x.t.slice(0, k);
+        x.off.textContent = x.t.slice(k);
+      }
+      return last;
+    };
     const t0 = performance.now();
-    const speed = Math.max(80, text.length / 4); // at most four seconds
+    const speed = Math.max(80, length / 4); // at most four seconds
     while (!skipped && g === gen) {
       const n = Math.floor(((performance.now() - t0) / 1000) * speed);
-      if (n >= text.length) break;
-      on.textContent = text.slice(0, n);
-      off.textContent = text.slice(n);
-      if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = on.offsetHeight - node.clientHeight;
+      if (n >= length) break;
+      const last = upTo(n);
+      if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = last.on.offsetTop + last.on.offsetHeight - node.offsetTop - node.clientHeight;
       await new Promise(requestAnimationFrame);
     }
     skips.delete(end);
-    on.textContent = text;
-    off.textContent = "";
+    upTo(length);
   }
 
   const KIND = { statute: "Rule", case: "Case", evidence: "Evidence" };
@@ -239,7 +264,8 @@
     const who = SPEAKERS[key];
     const box = $(who.box);
     box.dataset.state = "said";
-    const words = el("div", "words", speech.text);
+    const words = el("div", "words");
+    prose(words, speech.text);
     const chips = el("div", "chips");
     const cites = distinct(speech.citations);
     cites.forEach((c) => chips.append(chip(c)));
@@ -258,7 +284,7 @@
     layout();
     fit(box);
     if (instant) return;
-    $("sr").textContent = `${who.role}: ${speech.text}`;
+    $("sr").textContent = `${who.role}: ${plain(speech.text)}`;
     const actor = cast[who.actor];
     actor.classList.add("speaking");
     [...chips.children].forEach((c) => c.classList.add("wait"));
@@ -293,7 +319,9 @@
     }
     const chips = el("div", "chips");
     distinct(t.instructions.citations).forEach((c) => chips.append(chip(c)));
-    box.replaceChildren(panelHead(SPEAKERS.instructions, "instructions"), el("div", "words", text.trim()), chips);
+    const words = el("div", "words");
+    prose(words, text.trim());
+    box.replaceChildren(panelHead(SPEAKERS.instructions, "instructions"), words, chips);
   }
 
   // ---------- the ruling ----------
@@ -367,7 +395,8 @@
         chips.append(a);
       } else if (t.issue.reason) chips.append(el("span", "none", `No GitHub issue: ${t.issue.reason}`));
     }
-    const words = el("div", "words", rulingWords(t));
+    const words = el("div", "words");
+    prose(words, rulingWords(t));
     box.replaceChildren(head, words, chips);
     layout();
     fit(box);
@@ -430,7 +459,7 @@
     const words = paintHolding(latest());
     if (!instant) {
       cast.judge.classList.add("speaking");
-      await type(words, words.textContent, g);
+      await type(words, rulingWords(latest()), g);
       cast.judge.classList.remove("speaking");
     }
     if (g !== gen) return;
