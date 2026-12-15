@@ -39,7 +39,7 @@
     </owl:Class>
 
     <owl:Class rdf:about="http://commit-court.dev/court#Case">
-        <rdfs:comment>One trial of one commit. One node per case, named "Case" followed by its case number. Its description repeats the case in full: the commit, the statute charged, the vote as counted (how many guilty, how many not guilty), the verdict, the holding and the sentence.</rdfs:comment>
+        <rdfs:comment>One trial of one commit. One node per case, named after the checkpoint or commit on trial. Its description repeats the case in full: the commit, the statute charged, the vote as counted (how many guilty, how many not guilty), the verdict, the holding and the sentence.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://commit-court.dev/court#Charge">
@@ -50,8 +50,12 @@
         <rdfs:comment>A point counsel made for or against a charge in a case. Its description says what was argued and whether it won or lost the room.</rdfs:comment>
     </owl:Class>
 
+    <owl:Class rdf:about="http://commit-court.dev/court#Appeal">
+        <rdfs:comment>A decision of the room to overturn an earlier case. One node per appeal, with the reason in its description.</rdfs:comment>
+    </owl:Class>
+
     <owl:Class rdf:about="http://commit-court.dev/court#Verdict">
-        <rdfs:comment>The outcome of one case, guilty or not guilty, as voted by the room. One node per case, named after the case and the outcome, with the vote count in its description.</rdfs:comment>
+        <rdfs:comment>The outcome of one case, guilty or not guilty, as voted by the room or ruled by the judge on the room's precedent. One node per case, named after the case and the outcome, with the vote count in its description.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://commit-court.dev/court#Sentence">
@@ -103,9 +107,9 @@
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://commit-court.dev/court#overrules">
-        <rdfs:domain rdf:resource="http://commit-court.dev/court#Case"/>
+        <rdfs:domain rdf:resource="http://commit-court.dev/court#Appeal"/>
         <rdfs:range rdf:resource="http://commit-court.dev/court#Case"/>
-        <rdfs:comment>The first Case or appeal overturned the second, earlier Case, which may no longer be followed.</rdfs:comment>
+        <rdfs:comment>The Appeal overturned the Case, which may no longer be followed.</rdfs:comment>
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://commit-court.dev/court#arguedIn">
