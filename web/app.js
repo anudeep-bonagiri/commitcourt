@@ -226,7 +226,7 @@
     const wait = `${t.id} ${early}`;
     if (box.dataset.wait === wait) return;
     box.dataset.wait = wait;
-    const w = el("p", "waiting", early ? "The judge speaks after both sides." : key === "instructions" ? "Looking up earlier cases. " : "Preparing the argument. ");
+    const w = el("p", "waiting", early ? "The judge goes last." : key === "instructions" ? "The judge is looking up earlier cases. " : "Still writing. ");
     if (!early) w.append(clock(`${t.id}.${key === "instructions" ? "instructions" : "arguments"}`));
     box.replaceChildren(panelHead(who, key), w);
   }
@@ -239,7 +239,7 @@
     const chips = el("div", "chips");
     const cites = distinct(speech.citations);
     cites.forEach((c) => chips.append(chip(c)));
-    if (!cites.length) chips.append(el("span", "none", "No rule or case cited"));
+    if (!cites.length) chips.append(el("span", "none", "Cites nothing"));
     box.replaceChildren(panelHead(who, key), words, chips);
     fit(box);
     return { words, chips, cites };
@@ -306,7 +306,7 @@
         row.push(a);
       }
       const card = el("div", `step ${isCase ? "case" : isLaw ? "statute" : "commit"}`);
-      card.append(el("small", "", isCase ? "This room's earlier case" : isLaw ? "Charged under" : "New commit"));
+      card.append(el("small", "", isCase ? "What this room decided before" : isLaw ? "Charged under" : "New commit"));
       const c = isCase && (cited.find((x) => p.label && String(p.label).includes(caseName(x))) || cited[0]);
       card.append(el("strong", "", isLaw || !isCase ? p.label : c ? caseName(c) : p.label));
       if (c) card.append(el("em", "", `Case ${c.number}: ${c.verdict}, the room voted ${c.guilty} to ${c.not_guilty}`));
@@ -323,7 +323,7 @@
     box.classList.toggle("is-guilty", guilty);
     const facts = el("div", "facts");
     if (byPrecedent) {
-      facts.append(el("p", "", "Ruled by precedent. No new vote."));
+      facts.append(el("p", "", "This room already decided this one. No new vote."));
       if (typeof t.seconds === "number") {
         const p = el("p", "secs");
         p.append(el("b", "", t.seconds.toFixed(1)), " seconds from arraignment to ruling");
@@ -332,9 +332,9 @@
     } else {
       facts.append(el("p", "", `The room voted ${r.guilty} guilty to ${r.not_guilty} not guilty.${r.guilty === r.not_guilty ? " A tie acquits." : ""}`));
     }
-    if (r.status === "entering") facts.append(el("p", "dim", "Being entered into the court's memory."));
-    if (r.status === "entered") facts.append(el("p", "dim", `Entered as case ${r.number}.`));
-    if (r.status === "failed") facts.append(el("p", "bad", "This ruling could not be saved to memory."));
+    if (r.status === "entering") facts.append(el("p", "dim", "Saving it to the court's memory."));
+    if (r.status === "entered") facts.append(el("p", "dim", `On the record as case ${r.number}.`));
+    if (r.status === "failed") facts.append(el("p", "bad", "This ruling wasn't saved, so later trials can't cite it."));
     if (t.phase === "closed" && !Court.isMock) facts.append(watchLink());
     box.replaceChildren(el("div", "stamp", r.verdict), el("h2", "", caseName(r)), facts);
   }
@@ -362,7 +362,7 @@
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         chips.append(a);
-      } else if (t.issue.reason) chips.append(el("span", "none", `No issue opened: ${t.issue.reason}`));
+      } else if (t.issue.reason) chips.append(el("span", "none", `No GitHub issue: ${t.issue.reason}`));
     }
     const words = el("div", "words", rulingWords(t));
     box.replaceChildren(head, words, chips);
@@ -441,10 +441,10 @@
 
   // ---------- layout ----------
   const WAITING = {
-    evidence: ["Reading the evidence", "The clerk is collecting the diff and the agent session behind this commit."],
-    precedent_check: ["Checking the record", "Which rule did it break, and has this room already decided a case under that rule?"],
-    ruling: ["Decided", "The judge is reaching for the gavel."],
-    closed: ["Closed", "This trial is closed."],
+    evidence: ["Reading the evidence", "The clerk is pulling the diff, and whatever the author told the agent to do."],
+    precedent_check: ["Checking the record", "The judge is working out which rule applies and whether this room has been here before."],
+    ruling: ["The vote is in", "The judge is reaching for the gavel."],
+    closed: ["Trial over", "Pick another commit from the docket."],
   };
 
   function viewOf() {
@@ -467,7 +467,7 @@
     const note = $("note");
     if (view === "idle") note.replaceChildren(...idleNote());
     if (view === "failed") {
-      note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error ? Court.sentence(t.error) : "The server gave no reason."), docketButton("Open the docket"));
+      note.replaceChildren(el("h2", "", "The trial stopped"), el("p", "bad", t.error ? Court.sentence(t.error) : "The server didn't say why. Open the docket and try the commit again."), docketButton("Open the docket"));
     }
     if (view === "wait") {
       const phase = show.decided ? "ruling" : t.phase;
@@ -562,13 +562,13 @@
   }
 
   function idleNote() {
-    if (!state) return [el("h2", "", "Opening the court"), el("p", "waiting", "Waiting for the server.")];
-    const out = [el("h2", "", "No commit is on trial")];
+    if (!state) return [el("h2", "", "Opening the court"), el("p", "waiting", "Waiting for the server to answer.")];
+    const out = [el("h2", "", "Nobody's on trial")];
     const last = roomCases().filter((c) => c.status !== "failed").pop();
     out.push(el("p", "", last
       ? `This room last decided ${caseName(last)}: ${last.verdict}${last.decided_by === "precedent" ? ", by precedent" : `, ${last.guilty} to ${last.not_guilty}`}.`
-      : "This room has not decided a case yet."));
-    out.push(docketButton("Pick a commit"));
+      : "This room hasn't decided a case yet."));
+    out.push(docketButton("Put a commit on trial"));
     if (!Court.isMock) out.push(watchLink());
     return out;
   }
@@ -664,7 +664,7 @@
     stage.dataset.power = "on";
     if (!still.matches) retrigger($("dark"), "flicker", 1300);
     const n = roomCases().filter((c) => c.status === "entered").length;
-    paintNotice({ text: `The server restarted. ${n === 0 ? "This room has no cases on the record yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room ${n === 1 ? "is" : "are"} still on the record.`}` });
+    paintNotice({ text: `The server restarted. ${n === 0 ? "This room had no cases to remember yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room ${n === 1 ? "is" : "are"} still on the record.`}` });
     retrigger(shelf, "proud", 6000);
   }
 
