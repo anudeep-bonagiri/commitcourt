@@ -11,7 +11,7 @@ export EMBEDDING_MODEL ?= sentence-transformers/all-MiniLM-L6-v2
 export EMBEDDING_DIMENSIONS ?= 384
 endif
 
-.PHONY: run load test docket live stop-live restart-server rehearse
+.PHONY: run load test docket ask live stop-live restart-server rehearse
 
 run:  ## start the web API (and the UI, once web/ exists) on http://localhost:$(PORT)
 	$(PY) -m uvicorn server:app --host $(HOST) --port $(PORT)
@@ -24,6 +24,9 @@ test:  ## run every test on throwaway stores, with a stub model
 
 docket:  ## list this repo's commits and their Entire checkpoints (git and entire only, free)
 	$(PY) scripts/demo_cli.py docket
+
+ask:  ## what the court recalls for a question, word for word, no LLM: make ask Q="..."
+	$(PY) scripts/demo_cli.py ask "$$Q"
 
 live:  ## put the court behind a tunnel from this Mac, with the guard on
 	scripts/go_live.sh
