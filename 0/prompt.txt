@@ -1,0 +1,21 @@
+Read CLAUDE.md and judge.md first. You are building phase 8 only: `court/actions.py`, the sentence. Steven is building phases 2 and 3 (`court/memory.py`, `court/docket.py`, `court/sdk.py`, `server.py`) right now in another clone, and the UI in a third. Deadline for you: finished and committed by 2:40 PM PT today, check with `date`.
+
+Create only `court/actions.py` and `tests/test_actions.py`. If `court/__init__.py` does not exist, do not add it; mention it in your report. Do not touch web/, CLAUDE.md, judge.md, the handoff, the Makefile or requirements.txt.
+
+What it does: on a guilty verdict, open one real GitHub issue that names the statute, the holding, the sentence, the vote, the precedents cited and the Entire checkpoint id.
+
+Requirements:
+- `court/sdk.py` does not exist yet, so do not import it. Take plain keyword arguments (or one small Pydantic model defined in this file) so Steven can call it from his ruling code in one line.
+- Runs only when the environment variable COURT_ACTIONS is exactly "1" and the verdict is guilty. Otherwise return a clear "not opened" result with the reason. Read the variable at call time.
+- Use the `gh` CLI through subprocess with an argument list and a timeout. No shell=True. Pass the body through stdin (`--body-file -`).
+- The target repo comes from the caller or from COURT_REPO. Validate it as owner/name. No hard-coded repo.
+- Idempotent: the same case must not open a second issue. Put a hidden marker in the body and look for it in existing issues before creating one.
+- Holding, sentence and commit text come from a model or from a commit, so treat them as untrusted. Stop @mentions from notifying real people, stop "fixes #12" style keywords from closing issues, strip HTML comments so nobody can forge the marker, and cap lengths.
+- A failure (gh missing, not signed in, timeout, API error) returns a result with a readable reason. It must never raise into the trial or change the verdict.
+- Follow the project rule: no statute text, verdicts, case numbers or checkpoint ids hard-coded in the code. Test data uses obviously invented values.
+
+Tests: replace the subprocess call with a fake. Never call the real `gh` and never open a real issue. Run them with `uv run --no-project --python 3.12 --with pytest --with pydantic python -m pytest tests/test_actions.py -q`.
+
+Git: you are on branch `anudeep/actions`. Commit in small steps with plain messages and the reason for each design choice in the body. No co-author trailer. No em dashes in any text. Do not push, merge or switch branches. Do not read or print any .env file: this transcript is published.
+
+Finish with: the exact call Steven should add, the real test output, and anything not verified.
