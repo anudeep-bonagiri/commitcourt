@@ -57,13 +57,13 @@
     }
     let text = "";
     if (problem) text = problem;
-    else if (!trial) text = "Waiting for the next trial.";
+    else if (!trial) text = "Keep this open. The next commit shows up here.";
     else if (sending) text = "Sending your vote.";
-    else if (open) text = choice === null ? "What do you say?" : `You voted ${choice ? "guilty" : "not guilty"}. You can still change it.`;
-    else if (trial.phase === "failed") text = "This trial stopped. Waiting for the next one.";
-    else if (ruled) text = `${ruled.verdict}. ${trial.decided_by === "precedent" ? "The judge followed this room's earlier case." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
-    else if (trial.phase === "ruling" || trial.phase === "closed") text = "The vote is closed. Watch the judge.";
-    else text = "The vote opens after both sides have spoken.";
+    else if (open) text = choice === null ? "You've approved worse. How do you vote?" : `You voted ${choice ? "guilty" : "not guilty"}. You can change it until the vote closes.`;
+    else if (trial.phase === "failed") text = "This trial stopped early. The next one shows up here.";
+    else if (ruled) text = `${ruled.verdict}. ${trial.decided_by === "precedent" ? "This room already decided it." : `The room voted ${trial.ruling.guilty} to ${trial.ruling.not_guilty}.`}`;
+    else if (trial.phase === "ruling" || trial.phase === "closed") text = "Voting's closed. Look up, the judge has the gavel.";
+    else text = "Listen to both sides first. The buttons come after.";
     set("status", text);
     $("status").className = problem ? "bad" : "";
   }
@@ -75,7 +75,7 @@
       if (sending) return;
       trial = s.trial;
       problem = "";
-      if (!trial) { set("label", "Commit Court"); set("subject", "No commit is on trial"); set("meta", ""); }
+      if (!trial) { set("label", "Commit Court"); set("subject", "Nobody's on trial"); set("meta", ""); }
     } catch (err) {
       problem = `${err.message} Trying again.`;
     }
@@ -95,7 +95,7 @@
       mine = { trial: id, guilty };
       write("court.choice", JSON.stringify(mine));
     } catch (err) {
-      failed = `Your vote was not counted. ${err.message}`;
+      failed = `Your vote didn't go through. ${err.message} Press the button again.`;
     }
     sending = false;
     problem = failed;
