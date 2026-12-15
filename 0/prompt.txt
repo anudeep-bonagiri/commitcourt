@@ -1,0 +1,89 @@
+Read CLAUDE.md, judge.md, data/ and .claude/handoffs/commit-court-build.md first. You now own the whole backend, phases 2 to 7 and 9. The teammate who planned it is no longer working in this repo, so nothing more is coming from that side. Follow that design. Check `date`: first working commit by 2:50 PM PT, stop by 3:15 PM. The submission is at 4:30 PM.
+
+The API contract is below. Commit it as docs/api-contract.md and implement it exactly, because a UI is being built against it at the same time.
+
+Order of work, commit after each step: (1) court/memory.py, court/ontology.py, court/docket.py, court/sdk.py; (2) server.py and scripts/demo_cli.py (load, docket, ask); (3) tests: persistence across two separate processes, cognee-off, note isolation, server; (4) expunge, appeal, clerk. A smaller thing that works beats a larger one that does not.
+
+Useful code and findings: branch anudeep/precedent-memory in this same git repo has a working-shape Cognee wrapper (`git show anudeep/precedent-memory:court_memory/memory.py`, config.py). Reuse what fits. Known traps, already checked against Cognee 1.6.13:
+- Default storage is inside site-packages, so set DATA_ROOT_DIRECTORY and SYSTEM_ROOT_DIRECTORY to absolute paths before importing cognee.
+- Without a usable key Cognee can switch to a local extractor silently. Pin GRAPH_EXTRACTOR to llm.
+- forget(everything=True) wipes everything. Never use it in startup code.
+- Feedback changes nothing unless feedback_influence is above 0.
+- The verdict write must finish or be visibly "entering" before a restart. Never report a case as entered before it is.
+
+Model setup: the env file is at COURT_ENV_FILE, already set for you. It holds LLM_* for Novita (custom provider) and EMBEDDING_* for local fastembed. Never read, print or log its values: this transcript is published. The Novita account had no balance at 2:15 PM, so calls may return 403 "not enough balance". Build and test everything that needs no model, then retry a tiny call now and then. Use stubs only in tests and name them as stubs. Never invent live results. If JSON comes back broken, try LLM_INSTRUCTOR_MODE=tool_call. You may make small live calls without asking; keep them few.
+
+Setup: `uv venv .venv --python 3.12`, install requirements.txt plus "cognee[fastembed]==1.6.13", pytest and httpx, with exact pins added to requirements.txt. Change the Makefile to `PY ?= .venv/bin/python`. Bind the server to 127.0.0.1 unless COURT_HOST is set.
+
+Security: subprocess as argument lists with timeouts, validated request bodies, evidence treated as untrusted text in prompts. court/actions.py is being built on branch anudeep/actions; leave one clear call site for it and do not write it. Do not touch web/.
+
+Git: branch anudeep/backend, small commits, plain messages with the reason for each decision in the body, no co-author trailer, no em dashes. Do not push, merge or switch branches. Update the handoff file as phases finish.
+
+Finish with: what works, real test output, what ran live and what did not, timings, and known problems.
+
+# Commit Court API contract
+JSON everywhere. Errors are {"detail": "..."} with a 4xx or 5xx status. One trial at a time.
+
+Citation = {"kind": "statute"|"case"|"evidence", "label": str, "quote": str, "node_id": str|null}
+Speech   = {"text": str, "citations": [Citation]}
+Commit   = {"sha": str, "subject": str, "author": str, "date": str, "checkpoint_id": str|null}
+Case     = {"number": int, "title": str, "statute": str, "guilty": int, "not_guilty": int, "verdict": "GUILTY"|"NOT GUILTY", "holding": str, "sentence": str, "source": "sample"|"room", "status": "entering"|"entered"|"overruled"|"failed"}
+Trial    = {"id": str, "phase": "evidence"|"arguments"|"instructions"|"voting"|"ruling"|"closed"|"failed", "commit": Commit, "prosecution": Speech|null, "defense": Speech|null, "instructions": Speech|null, "tally": {"guilty": int, "not_guilty": int}, "ruling": Case|null, "issue": {"opened": bool, "url": str|null, "reason": str}|null, "error": str|null}
+
+GET  /api/state    -> {"officers": [{"role","name","emoji"}], "trial": Trial|null, "cases": [Case], "started_at": str}
+GET  /api/docket   -> {"commits": [Commit]}
+POST /api/arraign  {"sha"}                      -> Trial (202; the phases then run in the background, poll /api/state every 2 s)
+POST /api/vote     {"voter": uuid, "guilty": bool} -> {"tally"}   (one vote per voter, changeable until closed)
+POST /api/close    {}                           -> Trial (the tally decides, a tie acquits)
+GET  /api/graph    -> {"nodes": [{"id","label","type"}], "edges": [{"source","target","label"}], "highlight": [node id]}  (no LLM call)
+POST /api/appeal   {"number", "reason"}         -> Case
+POST /api/expunge  {"number"}                   -> {"expunged": int}
+POST /api/clerk    {"question"}                 -> {"answer", "checkpoint_id", "sources": [str]}
+
+
+# Change 1: the judge applies precedent (from the product owner, 2:20 PM)
+
+The demo: the room convicts the coding agent for skipping tests in one commit. We kill the app and restart it. A new commit skips tests in a different file. The judge has never seen it, finds the rule it broke, follows that rule in the graph to the room's earlier case, rules guilty without a new vote, and cites "People v. checkpoint XXXX".
+
+This replaces "the model never decides guilt" and "the verdict is the room's vote and nothing else" wherever they appear:
+- The room makes the law. With no room case under the rule, the full trial runs and the room votes. A tie acquits.
+- The judge applies it. After evidence, the judge does one quick check: recall which statute the evidence breaks, then recall the room's cases connected to that statute. If there is an entered room case under the same statute that is not overruled or expunged, the judge rules at once and must cite it. The judge may also acquit, with reasons, if the evidence does not support the charge.
+- Sample cases never allow a ruling without a vote. Only the room's own cases do.
+- Server code must check that the cited case is real, is a room case, is under the same statute and is still in force. If any check fails, hold the full trial.
+- The link must come from the graph (case, charged under, statute), not only from similar wording. Return the path so the UI can show it: new commit, statute, earlier case.
+- An appeal overturns the case (improve). After that the judge may no longer rule alone on it, and says it was overruled.
+
+Case names: "People v. checkpoint XXXX", where XXXX is the LAST four characters of the checkpoint id. Entire ids are time-ordered, so the first characters are the same for everything made today. With no checkpoint, use "People v. commit" and the short sha.
+
+Contract additions:
+- Case: "name": str, "decided_by": "room"|"precedent", "cites": [case number]
+- Trial: "decided_by": "room"|"precedent"|null, "path": [{"id","label","type"}], "seconds": number|null (measured time from arraignment to ruling)
+- Trial.phase gains "precedent_check", between "evidence" and "arguments". With a precedent ruling the trial goes precedent_check, ruling, closed.
+- The docket reads the repo in COURT_DOCKET_REPO, or this repo when it is not set. A small separate sample repo with the test-skipping commits is being prepared.
+
+# The judge
+The judge is an invented character: The Honorable Max Runway, a San Francisco founder turned investor who merges 40 agent-written pull requests a day without reading them, and has been burned by it. Fleece vest over the robe, earbuds in, a can of cold brew for a gavel. Dry and funny, in startup talk, one joke per speech at most, and the rule, the case and the vote must always be stated plainly. Max is also the user this product helps. Never name, quote or depict a real person, and never label a character as a real AI product.
+
+Backend notes for the above: commit the contract with these additions merged in. Update CLAUDE.md, judge.md, data/court_rules.md (Procedure and the Judge line under Officers) so they match. The judge's manner belongs in the role prompt; no statute, case or verdict may. Do the precedent path right after the basic trial works: it is the demo. Write tests/test_precedent.py for it: process A files a room conviction and exits, process B arraigns a commit that breaks the same rule in a different file with different wording, and the judge rules by precedent and cites the right case. Also test that an overruled, expunged or sample case does not allow it. For development, the sample repo is at /Users/anudeepbonagiri/dev/hackathons/commit-court-sample (read only, set COURT_DOCKET_REPO to it).
+
+---
+
+You were stopped only to give you this change. Your files are as you left them. Carry on with the original brief, with the change below applied; where they conflict, the change wins. For the backend that means the Officers line in data/court_rules.md, the judge's role prompt, CLAUDE.md and judge.md. Write the code in several smaller files and commit early: nothing is on disk yet. First working commit by 2:50 PM PT.
+
+Change 2 from the product owner: the judge is now Justice Jensen, replacing Max Runway everywhere. Finish the step you are on, then apply this.
+
+WHO: "The Honorable Justice Jensen", an affectionate parody of a famous chip-company CEO. Shiny black leather jacket over the robe, glasses, silver hair, a glowing graphics card used as the gavel. First name only. No surname, no company name or logo, no real quotes, nothing presented as a fact about a real person, no jokes about ethnicity, accent, health or crime. Show a small line on the court screen and in the README: "Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone."
+
+STORY (intro, under 12 seconds, skippable, three short captions):
+1. "Justice Jensen loves one thing: building."
+2. "But everyone wants something. Chips. Keynotes. Approvals. Last night at 3 AM, Justice Jensen got caught approving 40 agent commits without reading one."
+3. "So tonight the room judges too. The court remembers every verdict, so nobody has to carry it alone."
+The 40 is part of the fiction. Never present it as a measured statistic.
+
+ROLE: Justice Jensen and the room judge together. The room votes when a rule has no case yet. Once the room has decided, Justice Jensen can carry the rest alone by citing the room's case. That is also the pitch: one human decision, reused on every later commit that breaks the same rule. After a ruling by precedent, show relief: shoulders drop, jacket sparkles, "Already decided. Next."
+
+VOICE: warm, confident, keynote cadence, dry jokes about scale and shipping. At most one joke per speech. The rule, the case and the vote are always stated plainly. Voice goes in the role prompt; no statute, case or verdict may.
+
+SAN FRANCISCO, in the pictures more than the text: fog and the bridge through the courtroom window with a driverless car passing now and then; in the pews a founder in a fleece vest, someone on a laptop in a hoodie, someone holding a matcha, a dog in a startup T-shirt. No real company names or logos. The creature with the slashed-ring badge stays the prosecutor.
+
+PRIORITY: the working trial, the restart and the ruling by precedent come first. Cut decoration before cutting any of those.
