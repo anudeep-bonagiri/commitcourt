@@ -148,9 +148,10 @@ class Guard:
         reading = scope["method"] in ("GET", "HEAD")
         if not reading and path not in OPEN:
             await self._check_presenter(scope, address)
-        if reading and self.recent.add(f"read:{address}") > self.limits[
-            "COURT_ADDRESS_READS_PER_MINUTE"
-        ]:
+        if (
+            reading
+            and self.recent.add(f"read:{address}") > self.limits["COURT_ADDRESS_READS_PER_MINUTE"]
+        ):
             raise Refused(429, "Too many requests from this address, try again soon.", MINUTE)
 
         body = await self._read_body(scope, receive)
@@ -249,7 +250,11 @@ class Guard:
 
     @staticmethod
     def _resized(scope, body: bytes):
-        kept = [(k, v) for k, v in scope["headers"] if k not in (b"content-length", b"transfer-encoding")]
+        kept = [
+            (k, v)
+            for k, v in scope["headers"]
+            if k not in (b"content-length", b"transfer-encoding")
+        ]
         return {**scope, "headers": [*kept, (b"content-length", str(len(body)).encode())]}
 
     def _own_vote(self, body: bytes, device: str) -> bytes:
