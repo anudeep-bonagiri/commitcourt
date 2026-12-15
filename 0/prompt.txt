@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>bqlqjadsz</task-id>
+<tool-use-id>toolu_01NeZ7hHSQDcJZQCKXVD1exg</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-cruze-dev-commitcourt-work-mcp/efcc34eb-5601-4d9c-98c7-5cd2763e8b67/tasks/bqlqjadsz.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the whole test suite once with local embeddings" completed (exit code 0)</summary>
+</task-notification>
