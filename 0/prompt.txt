@@ -1,0 +1,28 @@
+Read CLAUDE.md, docs/api-contract.md, server.py, court/model.py and court/config.py first. You are adding spending limits and access control to the Commit Court backend, so it can be reached from a public website without draining the owner's OpenAI credit. Check `date`: first working commit by 2:55 PM PT, stop by 3:05 PM.
+
+Another session is editing server.py, court/ and tests/ in another worktree right now, so keep your edits to existing files tiny: put everything in new files, with one line in server.py to add the middleware and the smallest possible hook in court/model.py. Do not touch web/.
+
+How it will run: the OpenAI key and the memory stay on one Mac. The server listens on 127.0.0.1. A tunnel gives it a public address. The Vercel site forwards /api/* to that address through a small function that adds a shared secret. The OpenAI key is never sent to Vercel.
+
+1. court/guard.py, an ASGI middleware, plus court/budget.py:
+- If COURT_PROXY_SECRET is set, every /api request must carry it in X-Court-Proxy, or it gets 403. Compare in constant time. The raw tunnel address is useless without it.
+- Presenter actions (arraign, close, appeal, expunge) need X-Court-Key to match COURT_PRESENTER_KEY, or 403. If COURT_PROXY_SECRET is set and COURT_PRESENTER_KEY is missing or shorter than 16 characters, refuse to start. With neither set, it is local development and nothing is blocked. Slow down repeated wrong keys.
+- Reading, voting and asking the clerk are open to everyone, within limits.
+- A device is a random id in a signed, HttpOnly, Secure, SameSite=Lax cookie. Cookies can be cleared, so also limit new devices and paid requests by client address. The address comes from X-Court-Client, which is trusted only when the proxy secret is right. A whole venue can share one address, so make that limit generous.
+- Limits, all changeable by environment variable: 5 US dollars per device, 10 US dollars in total across everyone, clerk 5 questions a minute and 40 a day per device, votes 30 a minute per device, request body 8 KB, two paid jobs at once. Vote stuffing matters: one counted vote per device cookie per trial, whatever voter id is sent.
+- Over a limit: 429, or 402 when the money is gone, with {"detail": "..."} in one plain sentence and Retry-After where it makes sense.
+2. Spending:
+- Every paid call is counted, including any that Cognee makes itself. court/model.py calls litellm.completion directly; use a litellm callback as well so nothing is missed, without counting a call twice.
+- Before a call, reserve its worst-case cost (prompt size plus max tokens, including the retry); afterwards replace it with the real cost. If a call fails with unknown usage, keep the reservation.
+- Prices come from litellm.model_cost, with and without the "openai/" prefix. If the price is unknown, refuse the call unless COURT_PRICE_IN and COURT_PRICE_OUT are set. Never assume zero.
+- Trials run in background threads, so attribute their cost to the device that started the trial.
+- Keep totals in SQLite under the court's store folder, so a restart does not reset them.
+- `python -m court.budget` prints the total and per-device spend. Never print keys or cookies.
+3. deploy/vercel/: api/[...path].js and vercel.json. The function forwards method, body, cookies and the presenter key to COURT_ORIGIN, adds X-Court-Proxy from COURT_PROXY_SECRET and X-Court-Client from Vercel's own client address header, and drops any X-Court-Proxy or X-Court-Client the visitor sent. Only allow the paths in docs/api-contract.md. Time out cleanly, and answer 503 with {"detail": "The court is offline."} if the origin is down or not set. No caching. Add scripts/deploy_web.sh, which puts web/ and deploy/vercel/ together in a temporary folder; it must not deploy by itself unless given --prod.
+4. tests/test_guard.py: cover each rule above, including forged headers, a cleared cookie, a restart, two calls racing for the last of the budget, and an unknown price. Use a stubbed model and say so in the names. No test may call the real API.
+
+Setup: `uv venv .venv --python 3.12` and install requirements.txt with uv (packages are cached). Never read or print any .env file: this transcript is published. Use invented secrets in tests.
+
+Git: branch anudeep/guard, small commits, plain messages with the reason for each decision in the body, no co-author trailer, no em dashes. Do not push, merge, switch branches, deploy, or start a tunnel.
+
+Finish with: real test output, the exact environment variables to set, and any way you can see to get around the limits.
