@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pytest
 
+# No env file may turn a test into paid calls to the prosecution's other model.
+os.environ["COURT_PROSECUTION_MODEL"] = "off"
+
 COMMITS = {
     "skip_cart": (
         "Get the cart suite green",

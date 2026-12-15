@@ -6,7 +6,7 @@ JSON everywhere. Errors are `{"detail": "..."}` with a 4xx or 5xx status. One tr
 
 ```
 Citation = {"kind": "statute"|"case"|"evidence", "label": str, "quote": str, "node_id": str|null}
-Speech   = {"text": str, "citations": [Citation]}
+Speech   = {"text": str, "citations": [Citation], "model": str|null}
 Commit   = {"sha": str, "subject": str, "author": str, "date": str, "checkpoint_id": str|null}
 Case     = {"number": int, "name": str, "title": str, "statute": str, "guilty": int, "not_guilty": int,
             "verdict": "GUILTY"|"NOT GUILTY", "holding": str, "sentence": str,
@@ -25,6 +25,7 @@ Item     = {"id": str, "label": str, "type": str, "x": number, "y": number, "z":
 ```
 
 - `name` is "People v. checkpoint XXXX", where XXXX is the last four characters of the checkpoint id, or "People v. commit" and the short sha when there is no checkpoint. `title` is the commit's subject.
+- `model` names the model that wrote that speech, also when a fallback wrote it. It is null on a ruling by precedent, where it is not recorded.
 - `seconds` is the measured time from arraignment to ruling.
 - `issue` is what became of a guilty sentence: the GitHub issue, or the reason there is none. It is null at first and arrives a little after `closed`, because GitHub never delays a ruling. `url` is also set when the case already had an issue. No issue is opened unless `COURT_ACTIONS=1` and `COURT_REPO` is set to owner/name.
 - `path` is read from the graph on a ruling by precedent: the new commit, the statute, the earlier case.

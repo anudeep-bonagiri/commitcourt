@@ -30,6 +30,7 @@ class Citation(BaseModel):
 class Speech(BaseModel):
     text: str
     citations: list[Citation]
+    model: str | None = None  # the model that wrote this very text
 
 
 class Charge(BaseModel):
@@ -236,35 +237,37 @@ def charge(commit: Commit) -> Charge:
     )
 
 
-def _speak(system: str, task: str, sources: Sources, needs=None, what="") -> Speech:
-    draft = model.structured(
+def _speak(system: str, task: str, sources: Sources, needs=None, what="", other=None) -> Speech:
+    draft, wrote = model.signed(
         system,
         f"{task}\n\n{sources.render()}",
         SpeechDraft,
         lambda d: sources.problem(d.sources, needs or (lambda hit: True), what or "a source"),
+        other,
     )
-    return Speech(text=draft.text, citations=_citations(sources.known(draft.sources)))
+    return Speech(
+        text=draft.text, citations=_citations(sources.known(draft.sources)), model=wrote
+    )
 
 
 def argue(side: Side, commit: Commit, charged: Charge) -> Speech:
     """One counsel's argument. Each side reads its own private notes and never the other's."""
     linked = cases_under(charged.statute)
     notes = memory.recall(f"{charged.statute} {charged.facts}", [NOTES[side]], 2)
-    sources = Sources(
-        [
-            charged.rule,
-            *charged.evidence[:4],
-            *[hit for _, hit in linked[:3]],
-            *_similar_cases(charged.facts, linked),
-            *notes,
-        ]
-    )
+    past = [*[hit for _, hit in linked[:3]], *_similar_cases(charged.facts, linked)]
+    other = model.other_model(side)
+    if other:  # AIsa gets no private notes and no cases of the room, only the sample cases
+        samples = {f"case:{case.number}" for case in cases.from_graph(memory.graph())
+                   if case.source == "sample"}  # fmt: skip
+        past, notes = [hit for hit in past if hit.entry in samples], []
+    sources = Sources([charged.rule, *charged.evidence[:4], *past, *notes])
     return _speak(
         prompts.COUNSEL.format(role=f"counsel for the {side}", aim=prompts.AIMS[side]),
         f"The charge is under: {charged.statute}",
         sources,
         lambda hit: hit.kind in ("Statute", "Commit"),
         "the rule or the evidence",
+        other,
     )
 
 
