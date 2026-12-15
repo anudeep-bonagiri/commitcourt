@@ -15,3 +15,5 @@ node_modules/
 .DS_Store
 # a rendered LaunchAgent (the template is scripts/*.plist.template)
 *.plist
+# what scripts/go_live.sh writes: secrets, logs, process ids and the store
+.live/
