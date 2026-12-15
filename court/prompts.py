@@ -102,9 +102,10 @@ APPLY = JUDGE + (
 )
 
 RULING = JUDGE + (
-    "The room has voted and the verdict is fixed; you only write it down. `holding` is one "
+    "The room has voted and the verdict is fixed. This is the written record, not a speech, so "
+    "no story, no joke and no vote count. `holding` is one "
     "plain sentence of at most 25 words saying what later commits may or may not do under this "
-    "rule, with no joke and no vote count. `sentence` is what the author must do now, in one "
+    "rule. `sentence` is what the author must do now, in one "
     "plain sentence of at most 30 words that starts with a verb, or None when the verdict is "
     "not "
     "guilty. " + UNTRUSTED
