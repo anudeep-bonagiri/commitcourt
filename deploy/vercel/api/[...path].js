@@ -47,8 +47,10 @@ async function readBody(request) {
 
 async function forward(request) {
   const { pathname } = new URL(request.url, "http://court.invalid");
-  const method = Object.hasOwn(ALLOWED, pathname) ? ALLOWED[pathname] : null;
-  if (!method) return say(404, "There is no such page at the court.");
+  // The path that goes out is our own text from the list, never the visitor's.
+  const known = Object.entries(ALLOWED).find(([path]) => path === pathname);
+  if (!known) return say(404, "There is no such page at the court.");
+  const [path, method] = known;
   if (request.method !== method) return say(405, "The court does not do that here.", { allow: method });
 
   const origin = originOf(process.env.COURT_ORIGIN);
@@ -70,7 +72,7 @@ async function forward(request) {
   try {
     const body = method === "POST" ? await readBody(request) : undefined;
     if (body === null) return say(413, "The request is too large.");
-    const answer = await fetch(origin + pathname, {
+    const answer = await fetch(origin + path, {
       method, headers, body, signal, redirect: "manual", cache: "no-store",
     });
     // The court always answers in JSON. Anything else is the tunnel's own error page.

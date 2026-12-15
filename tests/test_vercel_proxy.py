@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -21,6 +22,7 @@ const answer = await court[method](new Request("https://site.test" + path, {
 console.log(JSON.stringify({ status: answer.status, body: await answer.text(),
   headers: Object.fromEntries(answer.headers) }));
 """
+SECRET = uuid.uuid4().hex
 
 
 @pytest.fixture
@@ -55,7 +57,7 @@ def stub_origin():
 
 
 def call(origin, path, method="GET", headers=None, body=None, **env):
-    env = {"COURT_ORIGIN": origin, "COURT_PROXY_SECRET": "invented-proxy-secret", **env}
+    env = {"COURT_ORIGIN": origin, "COURT_PROXY_SECRET": SECRET, **env}
     done = subprocess.run(
         [shutil.which("node"), "--input-type=module", "-e", RUN,
          json.dumps([str(FUNCTION), path, method, headers or {}, body])],
@@ -75,7 +77,7 @@ def test_forwards_to_a_stub_court_and_drops_forged_headers(stub_origin):
     ((method, path, headers, body),) = seen
     headers = {k.lower(): v for k, v in headers.items()}
     assert (method, path, body) == ("POST", "/api/vote", b'{"guilty": true}')
-    assert headers["x-court-proxy"] == "invented-proxy-secret"
+    assert headers["x-court-proxy"] == SECRET
     assert headers["x-court-client"] == "203.0.113.7"
     assert (headers["cookie"], headers["x-court-key"]) == ("court_device=a", "key")
     assert "x-other" not in headers
