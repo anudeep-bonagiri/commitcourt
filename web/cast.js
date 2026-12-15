@@ -17,64 +17,97 @@
   const line = (p, d, stroke, width) =>
     svg("path", { d, fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" }, p);
 
-  // One creature on a 96 x 84 grid: body, two stubby arms, four legs, square eyes.
+  // Shared light: one gradient that brightens the window side of a body and darkens
+  // underneath, one soft shadow for the floor, and the daylight of the room.
+  function ensureLight() {
+    if (document.getElementById("lit")) return;
+    const s = svg("svg", { width: 0, height: 0, class: "defs", "aria-hidden": "true" }, document.body);
+    const defs = svg("defs", {}, s);
+    const grad = (type, id, box, stops) => {
+      const g = svg(type, { id, ...box }, defs);
+      for (const [offset, color, opacity] of stops) svg("stop", { offset, "stop-color": color, "stop-opacity": opacity }, g);
+    };
+    grad("linearGradient", "lit", { x1: 0.1, y1: 0, x2: 0.5, y2: 1 }, [[0, "#fff", 0.42], [0.4, "#fff", 0], [0.58, "#2a1200", 0], [1, "#2a1200", 0.3]]);
+    grad("radialGradient", "floor-shadow", {}, [[0, "#3a1d08", 0.5], [0.55, "#3a1d08", 0.28], [1, "#3a1d08", 0]]);
+    grad("linearGradient", "ray", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff1cf", 0.34], [1, "#fff1cf", 0]]);
+    grad("linearGradient", "pool", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff3d6", 0.5], [1, "#fff3d6", 0.12]]);
+    grad("linearGradient", "dusk", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#1d0d04", 0], [1, "#1d0d04", 0.5]]);
+    grad("linearGradient", "wall-top", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#1d0d04", 0.26], [1, "#1d0d04", 0]]);
+    grad("linearGradient", "sheen", { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, "#fff", 0.16], [0.5, "#fff", 0], [1, "#1d0d04", 0.2]]);
+  }
+
+  // One creature on a 96 x 84 grid: a soft, slightly tapered body, two stubby arms,
+  // four feet and rounded eyes. Feet stay planted while the body moves.
+  const BODY = "M31 8H65Q78.6 8 79.2 22L80.6 42Q81 56 66.5 56H29.5Q15 56 15.4 42L16.8 22Q17.4 8 31 8Z";
+  const LOWER = "M15.8 36H80.2L80.6 42Q81 56 66.5 56H29.5Q15 56 15.4 42Z";
   Court.creature = function creature(kind, color) {
     const root = svg("svg", { viewBox: "0 0 96 84", class: `creature ${kind}`, "aria-hidden": "true" });
     const suit = { prosecutor: "#1a1a1a", defense: "#0b6b55" }[kind] || color;
+    const fill = (d, color) => svg("path", { d, fill: color }, body);
+    ensureLight();
+    if (!/^(back|juror)$/.test(kind)) svg("ellipse", { cx: 48, cy: 72, rx: 42, ry: 7.5, fill: "url(#floor-shadow)", class: "shadow" }, root);
     const legs = svg("g", { class: "legs" }, root);
-    for (const x of [20, 33, 55, 68]) rect(legs, x, 54, 8, 18, suit);
+    for (const x of [20, 33, 54, 67]) {
+      rect(legs, x, 44, 9, 28, suit, 4.5);
+      rect(legs, x, 44, 9, 28, "#1d0d04", 4.5).setAttribute("opacity", 0.16);
+    }
     const body = svg("g", { class: "body" }, root);
-    const armL = svg("g", { class: "arm arm-l" }, body);
-    rect(armL, 4, 28, 14, 12, suit);
-    const armR = svg("g", { class: "arm arm-r" }, body);
-    rect(armR, 78, 28, 14, 12, suit);
-    rect(body, 16, 8, 64, 48, color);
+    for (const [side, x] of [["l", 3], ["r", 75]]) {
+      const arm = svg("g", { class: `arm arm-${side}` }, body);
+      rect(arm, x, 27.5, 18, 13, suit, 6.5);
+      rect(arm, x, 27.5, 18, 13, "url(#lit)", 6.5);
+    }
+    fill(BODY, color);
+
+    if (kind === "prosecutor" || kind === "defense") fill(LOWER, suit);
+    if (kind === "vest") {
+      fill("M16.1 32H40V56H29.5Q15 56 15.4 42Z", "#5c7486");
+      fill("M56 32H79.9L80.6 42Q81 56 66.5 56H56Z", "#5c7486");
+    }
+    if (kind === "hoodie") {
+      fill("M10 33V20Q10 2 28 2H68Q86 2 86 20V33Q82 37 78 33V24Q78 14 66 14H30Q18 14 18 24V33Q14 37 10 33Z", "#4d5a52");
+      fill(LOWER, "#4d5a52");
+    }
+    if (kind === "dog") {
+      rect(body, 9, 5, 15, 28, "#7a5230", 7.5);
+      rect(body, 72, 5, 15, 28, "#7a5230", 7.5);
+      fill("M15.4 42H80.6Q81 56 66.5 56H29.5Q15 56 15.4 42Z", "#f5f2ec");
+    }
+    fill(BODY, "url(#lit)");
 
     if (kind === "prosecutor") {
-      rect(body, 16, 36, 64, 20, suit);
       svg("circle", { cx: 48, cy: 46, r: 6.5, fill: "none", stroke: "#fff", "stroke-width": 2.6 }, body);
       line(body, "M41.5 53 L54.5 39", "#fff", 2.6);
     }
     if (kind === "defense") {
-      rect(body, 16, 36, 64, 20, suit);
       // A six-sided knot: one hooked strand, turned six times.
       for (let turn = 0; turn < 360; turn += 60)
         line(body, "M-2.7 1.5V-4.6L2.2-7.4A3.2 3.2 0 0 1 6.6-3.4", "#fff", 1.6).setAttribute("transform", `translate(48 46) rotate(${turn}) scale(.92)`);
     }
     if (kind === "clerk") {
-      rect(body, 26, 2, 44, 7, "#33423a");
-      rect(body, 18, 8, 60, 4, "#33423a");
-    }
-    if (kind !== "back") {
-      const eyes = svg("g", { class: "eyes" }, body);
-      rect(eyes, 30, 19, 7, 12, INK);
-      rect(eyes, 59, 19, 7, 12, INK);
-    }
-    // A few regulars in the pews.
-    if (kind === "vest") {
-      rect(body, 16, 32, 24, 24, "#5c7486");
-      rect(body, 56, 32, 24, 24, "#5c7486");
-    }
-    if (kind === "hoodie") {
-      svg("path", { d: "M10 34V12Q10 2 22 2H74Q86 2 86 12V34H78V14H18V34z", fill: "#4d5a52" }, body);
-      rect(body, 16, 36, 64, 20, "#4d5a52");
-    }
-    if (kind === "matcha" || kind === "hoodie") {
-      if (kind === "matcha") {
-        rect(root, 80, 20, 14, 20, "#f3f7ec", 2);
-        rect(root, 80, 26, 14, 11, "#8fb35a");
-      } else {
-        rect(root, 22, 40, 52, 30, "#c9d1d4", 3);
-        rect(root, 45, 52, 6, 6, "#8b979c");
-      }
+      rect(body, 27, 0, 42, 12, "#33423a", 6);
+      rect(body, 17, 8, 62, 5, "#33423a", 2.5);
     }
     if (kind === "dog") {
-      rect(body, 10, 4, 14, 26, "#7a5230", 3);
-      rect(body, 72, 4, 14, 26, "#7a5230", 3);
-      rect(body, 38, 28, 20, 13, "#f6e7cd", 3);
-      rect(body, 43, 28, 10, 6, INK, 2);
-      rect(body, 16, 42, 64, 14, "#f5f2ec");
+      rect(body, 37, 27, 22, 14, "#f6e7cd", 7);
+      rect(body, 43, 27.5, 10, 6.5, INK, 3.2);
       svg("text", { x: 48, y: 53, "font-size": 10, "font-weight": 800, "text-anchor": "middle", fill: INK }, body).textContent = "SHIP IT";
+    }
+    if (kind !== "back") {
+      // The gaze moves the pair, the blink closes it.
+      const eyes = svg("g", { class: "eyes" }, svg("g", { class: "gaze" }, body));
+      for (const x of [29.5, 58.5]) {
+        rect(eyes, x, 18.5, 8, 13, INK, 4);
+        svg("circle", { cx: x + 2.9, cy: 22.2, r: 1.5, fill: "#fff", opacity: 0.85 }, eyes);
+      }
+    }
+    if (kind === "matcha") {
+      rect(root, 80, 20, 14, 20, "#f3f7ec", 4);
+      rect(root, 80, 26, 14, 11, "#8fb35a", 2);
+    }
+    if (kind === "hoodie") {
+      rect(root, 22, 40, 52, 30, "#c9d1d4", 6);
+      svg("circle", { cx: 48, cy: 55, r: 3.2, fill: "#8b979c" }, root);
     }
     if (kind === "defendant") {
       const sweat = svg("g", { class: "sweat" }, root);
@@ -122,7 +155,7 @@
     line(body, "M86 24Q98 15 114 15", "#f4f6f8", 3);
 
     line(body, "M78 65Q90 58 103 63M142 65Q130 58 117 63", "#7f868d", 4);
-    const eyes = svg("g", { class: "eyes" }, body);
+    const eyes = svg("g", { class: "eyes" }, svg("g", { class: "gaze" }, body));
     for (const x of [91, 129]) {
       svg("ellipse", { cx: x, cy: 79, rx: 4, ry: 4.8, fill: INK }, eyes);
       svg("circle", { cx: x + 1.5, cy: 77, r: 1.3, fill: "#fff" }, eyes);
@@ -234,6 +267,7 @@
 
   Court.buildRoom = function buildRoom(stage, shelf) {
     const X = -480, W = 2400;
+    ensureLight();
 
     const back = layer(stage, X, -200, W, 1300, "back");
     rect(back, X, -200, W, 672, WOOD.wall);
