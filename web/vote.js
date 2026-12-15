@@ -60,7 +60,9 @@
     }
     let text = "";
     const off = Court.line.silence();
-    const lost = refused && !ruled && (trial && trial.id === refused.trial || Date.now() < refused.until) ? refused.text : "";
+    // The bad news stays while that vote is open, but makes room for the notice.
+    const recent = refused && Date.now() < refused.until;
+    const lost = refused && !ruled && (recent || (!off && trial && trial.id === refused.trial)) ? refused.text : "";
     if (retrying) text = "Your vote was not counted yet. Trying again.";
     else if (lost) text = lost;
     else if (off) text = `${off.message} ${off.seconds} s`;
@@ -114,7 +116,7 @@
         failed = "";
         break;
       } catch (err) {
-        failed = `Your vote was not counted. ${err.message}`;
+        failed = `Your vote was not counted. ${err.unreachable ? "The court is switched off." : err.message}`;
         // The court understood and said no: asking again would not change that.
         if (err.status && err.status < 500 && err.status !== 429) break;
       }
