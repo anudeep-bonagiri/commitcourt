@@ -51,6 +51,7 @@ def test_check_precedent_finds_the_rooms_case(room_case):
     assert (standing["guilty_votes"], standing["not_guilty_votes"]) == (3, 1)
     assert (standing["decided_by"], standing["status"]) == ("room", "stands")
     assert room_case["name"] in check["answer"] and room_case["name"] in rule["finding"]
+    assert check["procedure"], "how a case is used is recalled from the court's own rules"
     assert "not a verdict" in check["notice"]
 
 
@@ -94,6 +95,30 @@ def test_the_same_case_is_returned_after_a_restart(room_case):
     second = ask([("check_precedent", {"change": CHANGE}), ("list_cases", {})])
     assert [answer["data"] for answer in first] == [answer["data"] for answer in second]
     assert room_case["name"] in second[0]["data"]["answer"]
+
+
+def test_the_running_server_leaves_the_store_to_the_court(room_case):
+    # The store allows one process at a time. The server is still up when the court reads.
+    first, on_record, second = ask([("list_cases", {}), lambda: court("cases"), ("list_cases", {})])
+    assert first["data"] == second["data"] and first["data"]["count"] == len(on_record)
+
+
+def test_a_store_in_use_is_reported_plainly(room_case):
+    holder = subprocess.Popen(
+        [sys.executable, "-c",
+         "import sys, time; sys.path.insert(0, '.'); from court import memory; "
+         "memory.graph(); print('held', flush=True); time.sleep(120)"],
+        env=server_env(), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    )  # fmt: skip
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        refused = one("list_cases")
+    finally:
+        holder.kill()
+        holder.wait()
+    assert refused["error"] and "in use by another process" in refused["text"]
+    assert str(ROOT.parent) not in refused["text"], "no path of this machine in an error"
+    assert not one("list_cases")["error"]
 
 
 def test_with_recall_off_there_are_no_cases(room_case):

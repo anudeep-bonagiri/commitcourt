@@ -24,12 +24,14 @@ def server_env(**extra: str) -> dict[str, str]:
     env = {name: os.environ[name] for name in PASSED_ON if name in os.environ}
     env |= {name: value for name, value in os.environ.items() if name.startswith("EMBEDDING_")}
     # Never the env file of the machine: the server gets no model key.
-    return {**env, "COURT_ENV_FILE": str(ROOT / "no-env-file"), **extra}
+    return {**env, "COURT_ENV_FILE": str(ROOT / "no-env-file"), "PYTHONPATH": str(ROOT), **extra}
 
 
 async def _session(work, env: dict[str, str]):
+    # As docs/MCP.md says to add it: the agent works in some other repo, not in this one.
+    elsewhere = os.environ.get("COURT_DOCKET_REPO") or str(ROOT)
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "court.mcp_server"], env=env, cwd=str(ROOT)
+        command=sys.executable, args=["-m", "court.mcp_server"], env=env, cwd=elsewhere
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -44,7 +46,7 @@ def tools(**env: str) -> list[dict]:
     return asyncio.run(_session(work, server_env(**env)))
 
 
-def ask(calls: list[tuple[str, dict]], **env: str) -> list[dict]:
+def ask(calls: list, **env: str) -> list:
     """Start the server, make these calls in one session, and stop it again.
 
     Each answer is {"error": bool, "data": the structured answer, "text": the text}.
@@ -52,7 +54,11 @@ def ask(calls: list[tuple[str, dict]], **env: str) -> list[dict]:
 
     async def work(session):
         answers = []
-        for name, arguments in calls:
+        for call in calls:
+            if callable(call):  # something to do while the server stays up
+                answers.append(await asyncio.to_thread(call))
+                continue
+            name, arguments = call
             result = await session.call_tool(name, arguments)
             text = "\n".join(part.text for part in result.content if part.type == "text")
             answers.append(

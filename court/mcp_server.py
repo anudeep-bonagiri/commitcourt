@@ -5,11 +5,18 @@ Cognee when the tool is called, through the court's own functions. Nothing here 
 law, no tool calls a model, and no tool decides anything: a verdict is the room's vote or
 the judge's ruling at a trial.
 
+The store allows one process at a time. So the server never opens it: each call is
+answered by a short-lived child process that opens the store, reads and exits. An agent
+can keep the server running all day without locking the court out of its own memory.
+
 Run it with: python -m court.mcp_server
 """
 
+import json
 import os
+import subprocess
 import sys
+from pathlib import Path
 from typing import Literal
 
 import anyio
@@ -20,10 +27,12 @@ from pydantic import BaseModel
 
 from court import cases, memory, model, precedent
 from court.cases import Case
-from court.config import configure
+from court.config import ROOT, configure, store_dir
 from court.errors import CourtError
 
 INPUT_LIMIT_BYTES = 8 * 1024
+CALL_SECONDS = 120
+PROCEDURE_SHOWN = 3
 RULES_SHOWN = 3
 EXCERPTS_SHOWN = 4
 EXCERPT_LIMIT = 1200
@@ -42,6 +51,7 @@ server = FastMCP(
         "them. list_cases and read_case show the record. The tools only read. They do not "
         "try the change and they do not predict a verdict."
     ),
+    log_level="WARNING",
 )
 
 
@@ -71,6 +81,7 @@ class PrecedentCheck(BaseModel):
     answer: str
     has_room_case: bool
     rules: list[RuleCheck]
+    procedure: list[str]
     notice: str = NOT_A_VERDICT
 
 
@@ -149,14 +160,11 @@ def _rule_check(view: memory.GraphView, rule: memory.Hit) -> RuleCheck:
         finding = (
             f"The room has a case in force under this rule: {latest.name}, "
             f"{latest.guilty_votes} guilty to {latest.not_guilty_votes} not guilty, verdict "
-            f"{latest.verdict}. If a commit is charged under this rule, the judge looks at "
-            "that case first and may rule on it without a new vote."
+            f"{latest.verdict}. It is the case the judge looks at first for a commit "
+            "charged under this rule."
         )
     else:
-        finding = (
-            "The court has no case of the room in force under this rule. A commit charged "
-            "under it goes to a full trial and the room votes."
-        )
+        finding = "The court has no case of the room in force under this rule."
     return RuleCheck(
         rule=rule.label,
         text=rule.text,
@@ -181,6 +189,7 @@ def _check_precedent(change: str) -> PrecedentCheck:
             ),
             has_room_case=False,
             rules=[],
+            procedure=[],
         )
     view = memory.graph()
     rules = [_rule_check(view, hit) for hit in list(closest.values())[:RULES_SHOWN]]
@@ -196,9 +205,16 @@ def _check_precedent(change: str) -> PrecedentCheck:
     else:
         answer = (
             "The court has no case of the room on the point: none is in force under the "
-            "closest rules. A trial of this change would go to the room for a vote."
+            "closest rules."
         )
-    return PrecedentCheck(answer=answer, has_room_case=bool(decided), rules=rules)
+    # How the court uses a case is the court's own procedure, recalled and not retold.
+    procedure = memory.recall("ruling by precedent, the vote, overruling a case", [cases.LAW], 8)
+    return PrecedentCheck(
+        answer=answer,
+        has_room_case=bool(decided),
+        rules=rules,
+        procedure=[hit.text for hit in procedure if hit.kind == "Procedure"][:PROCEDURE_SHOWN],
+    )
 
 
 def _list_cases() -> CaseList:
@@ -266,15 +282,77 @@ def _read_case(name: str) -> CaseRecord:
     )
 
 
-# --- The tools -----------------------------------------------------------------------
+# --- One call, one child process -----------------------------------------------------
+
+READERS = {
+    "check_precedent": (_check_precedent, PrecedentCheck),
+    "list_cases": (_list_cases, CaseList),
+    "read_case": (_read_case, CaseRecord),
+}
+STORE_IN_USE = (
+    "The court's store is in use by another process, and it allows one at a time. "
+    "Stop the court's web server, or point COURT_STORE at a copy of the store, and ask again."
+)
 
 
-async def _answer(read, *args):
-    """Cognee is read on the court's own thread, so the server keeps answering meanwhile."""
+def _plain(error: Exception) -> str:
+    """An error a caller may read: no path of this machine in it."""
+    if isinstance(error, ValueError):
+        return str(error)
+    if not isinstance(error, CourtError):
+        return f"Internal error: {type(error).__name__}"
+    if "Could not set lock" in str(error):
+        return STORE_IN_USE
+    message = str(error).replace(str(store_dir()), "the store").replace(str(Path.home()), "~")
+    return f"The court's memory could not be read: {message[:300]}"
+
+
+def _protocol_pipe():
+    """Stdout carries the answers. Whatever a library prints goes to stderr instead."""
+    pipe = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    return pipe
+
+
+def read_once(tool: str) -> None:
+    """The child: read the arguments from stdin, answer one call as a JSON line, exit."""
+    answers = _protocol_pipe()
+    lock_down()
+    read, _ = READERS[tool]
     try:
-        return await anyio.to_thread.run_sync(read, *args)
-    except CourtError as error:
-        raise ValueError(f"The court's memory could not be read: {error}") from None
+        out = {"answer": read(**json.loads(sys.stdin.read())).model_dump()}
+    except Exception as error:
+        out = {"error": _plain(error)}
+    answers.write(json.dumps(out) + "\n")
+    answers.flush()
+
+
+def _ask_child(tool: str, arguments: dict[str, str]) -> BaseModel:
+    for name, value in arguments.items():
+        _checked(value, name)  # refused here, before anything is started
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "court.mcp_server", "--read", tool],
+            input=json.dumps(arguments),
+            capture_output=True,
+            text=True,
+            timeout=CALL_SECONDS,
+            cwd=ROOT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"The court's memory did not answer in {CALL_SECONDS} seconds.") from None
+    try:
+        out = json.loads(done.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        raise ValueError("The court's memory could not be read: the reader stopped.") from None
+    if "error" in out:
+        raise ValueError(out["error"])
+    return READERS[tool][1].model_validate(out["answer"])
+
+
+# --- The tools -----------------------------------------------------------------------
 
 
 @server.tool(annotations=READ_ONLY)
@@ -286,13 +364,13 @@ async def check_precedent(change: str) -> PrecedentCheck:
     room's own cases that still stand, the overruled ones, and the ones that bind nobody.
     It says so plainly when the court has no case on the point. It is not a verdict.
     """
-    return await _answer(_check_precedent, change)
+    return await anyio.to_thread.run_sync(_ask_child, "check_precedent", {"change": change})
 
 
 @server.tool(annotations=READ_ONLY)
 async def list_cases() -> CaseList:
     """List the cases on the court's record: rule, verdict, votes, who decided, status."""
-    return await _answer(_list_cases)
+    return await anyio.to_thread.run_sync(_ask_child, "list_cases", {})
 
 
 @server.tool(annotations=READ_ONLY)
@@ -301,7 +379,7 @@ async def read_case(name: str) -> CaseRecord:
 
     `name` is the case name as list_cases shows it, or the case number.
     """
-    return await _answer(_read_case, name)
+    return await anyio.to_thread.run_sync(_ask_child, "read_case", {"name": name})
 
 
 # --- Running it ----------------------------------------------------------------------
@@ -330,12 +408,10 @@ async def _serve(protocol) -> None:
 
 def main() -> None:
     configure()
+    if sys.argv[1:2] == ["--read"] and sys.argv[2:] and sys.argv[2] in READERS:
+        return read_once(sys.argv[2])
     lock_down()
-    # Stdout carries the protocol. Whatever a library prints goes to stderr instead.
-    protocol = os.fdopen(os.dup(1), "w", encoding="utf-8")
-    os.dup2(2, 1)
-    sys.stdout = sys.stderr
-    anyio.run(_serve, protocol)
+    anyio.run(_serve, _protocol_pipe())
 
 
 if __name__ == "__main__":
