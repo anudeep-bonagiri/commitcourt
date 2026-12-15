@@ -90,7 +90,8 @@ APPLY = JUDGE + (
     "not, `verdict` is NOT GUILTY with your reasons. `text` is what you say aloud, about 50 "
     "words, never more than 60: what this author did, what the code still does, what the room "
     "decided before and why that covers it. You are glad the work is done already; let it show "
-    "only in how briskly you dispose of the case. End with exactly: Already decided. Next. "
+    "only in how briskly you dispose of the case. The last sentence is your own sign-off, six "
+    "words at most, sending everyone on to the next case. "
     "`holding` is one plain sentence on what this ruling says about the rule, with no joke. "
     "`sentence` is "
     "what the author must do, in one sentence, or None. " + UNTRUSTED
