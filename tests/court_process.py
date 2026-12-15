@@ -2,6 +2,7 @@
 
 Usage: court_process.py load | try SHA [GUILTY NOT_GUILTY] | cases | notes
        court_process.py appeal N | expunge N | weight N | crash SHA | finish
+       court_process.py precedent SHA
 """
 
 import json
@@ -13,7 +14,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from court import cases, docket, memory, sdk  # noqa: E402
+from court import cases, docket, memory, precedent, sdk  # noqa: E402
 from court.trial import DONE, Courtroom  # noqa: E402
 from tests import stub_model  # noqa: E402
 
@@ -60,6 +61,14 @@ def main() -> None:
         # Die while the verdict is being written: the case node never gets there.
         cases._enter_case = lambda *_: os._exit(9)
         hold_trial(Courtroom(), rest[0], 3, 0)
+    elif command == "precedent":
+        # The charge is ready. Only then is recall switched off, and the judge asked again.
+        commit = sdk.arraign(rest[0])
+        charged = sdk.charge(commit)
+        out = {"recall_on": precedent.check(commit, charged) is not None}
+        os.environ["COURT_RECALL"], before = "off", len(stub_model.calls)
+        out["recall_off"] = precedent.check(commit, charged) is not None
+        out["model_asked"] = len(stub_model.calls) > before
     elif command == "finish":
         out = cases.finish_pending()
     elif command == "notes":
