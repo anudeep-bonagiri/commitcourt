@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XZ1Y1GHZE3R5K185H1BR24",
+  "strategy": "manual-commit",
+  "branch": "anudeep/courtroom-ui",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "web/README.md",
+    "web/app.js"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 4637,
+    "cache_read_tokens": 294408,
+    "output_tokens": 2209,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 37,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 9,
+      "key_context": 0,
+      "pii": 28,
+      "provider_token": 0,
+      "shell_stdin": 0
+    },
+    "pii": {
+      "EMAIL": 2,
+      "IP": 26,
+      "PHONE": 0
+    }
+  }
+}
