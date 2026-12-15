@@ -22,7 +22,7 @@ Justice Jensen is a labelled parody. Never use a surname or a company name for h
 6. Open a second terminal in the repo folder, with this typed and ready:
 
    ```
-   entire checkpoint explain 01M9XX81DC00DHPSRD626BM9GR
+   entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
    ```
 
 7. Open the backup recording in another tab, if we made one.
@@ -41,13 +41,13 @@ Waiting times are from one run: 20.5 seconds until the vote opens, 3.9 to restar
 | 0:30 | The lawyers' speeches appear. Click one citation | "Two AI lawyers. They can only cite what Cognee recalls. Click a citation and you see the source." |
 | 0:45 | The vote opens. Show the QR code | "This room has never ruled on this, so the judge is not allowed to decide. You are. Guilty or not guilty?" |
 | 1:05 | **Close the vote** | "Guilty. You just made the law. Still faster than a city permit." |
-| 1:15 | Wait for the verdict, then **Past cases** | "That is your case, with your vote, saved in Cognee." |
-| 1:22 | Terminal: Ctrl+C. Pause. Then `make run` | "Now we kill the server. Everything it was thinking is gone." |
+| 1:15 | **Wait until the verdict panel says "Entered as case" and a number.** Then **Past cases** | "That is your case, with your vote, saved in Cognee." |
+| 1:22 | Only after "Entered as case". Terminal: Ctrl+C. Pause. Then `make run` | "Now we kill the server. Everything it was thinking is gone." |
 | 1:32 | The screen says the server restarted and your case is still on record | "It is back, and it still has your case." |
 | 1:38 | **Docket**, then **Arraign** on "Unblock the warehouse release" | "A different commit, in a different file. This one does not skip the test. It marks it as expected to fail. Very honest. Same problem." |
 | 1:50 | The judge rules | "Guilty, with no vote. And he names your case. That is Justice Jensen, our parody judge. The jacket is leather. The lines are AI." |
-| 2:05 | **Memory graph** | "Here is why. This commit, the rule, your case. The judge followed that path, and our code checked it before he could rule." |
-| 2:20 | **Past cases**, your case, point at **Appeal** and **Expunge** | "Changed your mind? Appeal it and the judge stops following it. Expunge it and Cognee forgets it." |
+| 2:05 | **Memory graph** | "Here is why. This commit broke this rule. The judge follows the link in the graph from the rule to your case, and our code checks that link before he may rule." |
+| 2:20 | **Past cases**, your case, point at **Appeal** and **Expunge** | "Changed your mind? Appeal it with a reason and the judge stops following it. Expunge it and Cognee forgets it." |
 | 2:30 | Second terminal, run the Entire command | "We built this with Entire too. Our plan was to let a model guess which rule a case belongs to. We ran out of model credit, tried it without one, and found we could store the exact link. The judge convicts on that link, so we kept it exact." |
 | 2:52 | Back to the court screen | "You decided once. The court remembered. That is Commit Court." |
 
@@ -55,7 +55,14 @@ If the room votes **not guilty**, do not argue. Say: "Fair. The court respects t
 
 If there is time, click **Ask the clerk** and ask: "Why does the court write the links itself?" The answer names the checkpoint. This is one more model call.
 
+The speeches type themselves out. Press Space, or click the panel, to finish the current one.
+
 ## When something goes wrong
+
+**Somebody kills the server too early.**
+The votes are only in the server's memory until the verdict is written.
+- Killed before the verdict appears: the vote is lost. Say "We stopped the court before it wrote that down, so we have to vote again." Arraign the same commit and hold the vote again.
+- Killed while the screen says "Being entered": the court should finish writing when it starts again. Open **Past cases** and wait for "On the record". If the case is not there, hold the vote again.
 
 **The network dies.**
 The model needs the network. The saved cases, citations and graph are on the laptop and do not.
@@ -92,7 +99,7 @@ Claude Code wrote the code, and the sessions are in Entire for you to read. We c
 For every commit, yes. The point is to vote once on a kind of problem, then stop voting on it. In a real team the room would be the people who own the code.
 
 **6. What if the room gets it wrong?**
-Appeal the case with a reason, and the judge stops following it. The case stays on record as overruled. Or expunge it, and it is gone.
+Somebody with the presenter key appeals the case with a reason, and the judge stops following it. That is one request today, not a second vote. The case stays on record as overruled. Or expunge it, and it is gone.
 
 **7. Can a commit trick the court with text in its diff or prompt?**
 We treat that text as evidence, not as instructions, and it is marked that way for the model. Commands never go through a shell. The check on precedent is code, so text cannot talk its way past it. We would not promise that a model can never be fooled.
