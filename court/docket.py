@@ -16,6 +16,7 @@ TIMEOUT_SECONDS = 20
 LOG_FORMAT = "%H%x1f%s%x1f%an%x1f%aI%x1f%(trailers:key=Entire-Checkpoint,valueonly)%x1e"
 DIFF_LIMIT = 5000
 PROMPT_LIMIT = 1500
+CUT = "[The court cut "
 
 
 class Commit(BaseModel):
@@ -82,7 +83,7 @@ def _clip(text: str, limit: int, what: str) -> str:
     """A long text is cut, and says so before its first line and after its last one."""
     if len(text) <= limit:
         return text
-    note = f"[The court cut {what} short: only the first {limit} of {len(text)} characters are here.]"
+    note = f"{CUT}{what} short: only the first {limit} of {len(text)} characters are here.]"
     return f"{note}\n{text[:limit]}\n{note}"
 
 

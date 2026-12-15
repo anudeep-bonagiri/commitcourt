@@ -14,6 +14,7 @@ from court.errors import Conflict, CourtError, NotFound
 from court.memory import Hit, Link, Node
 
 QUOTE_LIMIT = 280
+EVIDENCE_PARTS = 16  # enough for the longest diff and prompt the docket lets in
 SOURCE_ID = re.compile(r"\[(?=\s*s\s*\d)", re.I)  # the opening bracket of [S9]
 Side = Literal["prosecution", "defense"]
 
@@ -160,14 +161,16 @@ def _similar_cases(query: str, known: list[tuple[Case, Hit]]) -> list[Hit]:
 def arraign(sha: str) -> Commit:
     """Enter the commit's diff and checkpoint into memory as evidence."""
     commit = docket.find(sha)
-    node = Node("Commit", commit.sha, name=f"{commit.sha[:7]} {commit.subject}")
-    if node.id in memory.graph().nodes:
+    if cases.commit_node(commit.sha).id in memory.graph().nodes:
         return commit
-    prompt = docket.checkpoint_prompt(commit)
-    asked = prompt or "No checkpoint prompt is on the record."
+    asked = docket.checkpoint_prompt(commit) or "No checkpoint prompt is on the record."
+    diff = docket.diff(commit)
+    # A long text is recalled in parts, and only the label goes with every part.
+    cut = " (evidence cut short)" if docket.CUT in (asked + diff) else ""
+    node = Node("Commit", commit.sha, name=f"{commit.sha[:7]} {commit.subject}{cut}")
     text = (
         f"Commit {commit.sha[:7]}: {commit.subject}\n"
-        f"What the author asked the coding agent:\n{asked}\n\nThe diff:\n{docket.diff(commit)}"
+        f"What the author asked the coding agent:\n{asked}\n\nThe diff:\n{diff}"
     )
     nodes, links = [node], []
     if commit.checkpoint_id:
@@ -198,7 +201,7 @@ def _own_set(commit: Commit) -> str:
 def charge(commit: Commit) -> Charge:
     """Find the one statute the evidence breaks, among the statutes recalled for it."""
     evidence = memory.recall(
-        f"{commit.subject}: what was asked and what the diff changed", [_own_set(commit)], 6
+        f"{commit.subject}: what was asked and what the diff changed", [_own_set(commit)], EVIDENCE_PARTS
     )
     if not evidence:
         raise CourtError("The court's memory returned no evidence, so there is nothing to try.")

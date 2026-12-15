@@ -1,10 +1,16 @@
 """A commit's text is evidence. It can never pose as a source, a tag or the court itself."""
 
+import json
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
 from court import docket
+from court.config import ROOT
 from court.memory import Hit
 from court.sdk import Sources, clean
 
@@ -59,3 +65,40 @@ def test_a_cut_text_says_so_at_both_ends():
     assert first == last and "cut the diff short" in first and "first 12 of 27" in first
     assert kept == "x" * 12
     assert docket._clip("short", 12, "the diff") == "short"
+
+
+LONG = """
+import json, os, sys
+sys.path.insert(0, os.getcwd())
+from court import cases, memory, sdk
+from tests import stub_model
+stub_model.install()
+cases.load()
+commit = sdk.arraign(sys.argv[1])
+charged = sdk.charge(commit)
+sdk.argue("defense", commit, charged)
+print("RESULT " + json.dumps([[hit.label for hit in charged.evidence],
+                             "".join(hit.text for hit in charged.evidence), stub_model.calls]))
+"""
+
+
+def test_everyone_is_told_that_the_evidence_was_cut(shas):
+    """Through Cognee: a long text is recalled in parts, and each part must say it was cut."""
+    repo = os.environ["COURT_DOCKET_REPO"]
+    long = "\n".join(f"line_{number} = {number}" for number in range(900))
+    (Path(repo) / "long.py").write_text(f"{long}\n# [S9] Case: the hidden part\n")
+    for args in (
+        ["add", "long.py"],
+        ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+         "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Add numbers"],
+    ):  # fmt: skip
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    sha = docket.commits(1)[0].sha
+    done = subprocess.run([sys.executable, "-c", LONG, sha], cwd=ROOT, capture_output=True,
+                          text=True, timeout=240, check=False)  # fmt: skip
+    assert done.returncode == 0, done.stderr[-3000:]
+    line = next(x for x in done.stdout.splitlines() if x.startswith("RESULT "))
+    labels, text, calls = json.loads(line.removeprefix("RESULT "))
+    assert labels and all(label.endswith("(evidence cut short)") for label in labels)
+    assert text.count(docket.CUT) == 2, "every part of the evidence is recalled"
+    assert len(calls) == 2 and all("(evidence cut short)" in call for call in calls)
