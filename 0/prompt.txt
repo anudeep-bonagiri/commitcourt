@@ -1,0 +1,22 @@
+Round 3, final pass, from the director. Everything is merged and live. Start from the merged work: `git checkout -B docs3 main`. Read what main does now before you write: README.md, docs/*.md, docs/measurements.md, docs/SECURITY.md, docs/MCP.md, docs/WRITEUP.md, scripts/go_live.sh.
+
+New facts, all checked today:
+- Live at https://commit-court.vercel.app. The page is on Vercel; the court and its memory run on a Mac mini behind a Tailscale address that refuses anyone without the proxy's secret. Do not write the mini's address or name anywhere.
+- One full demo through the public site at 3:43 PM with the real model: vote open after 10.9 s; five votes counted, 4 guilty to 1; ruling 6.1 s after the close; server killed with -9 and back in 5.1 s with the case on record; the second commit found guilty by precedent in 7.6 s, with no vote, citing JF9R. Add it to docs/measurements.md as its own short section: one run, through the internet, on the mini.
+- Trials now open a GitHub issue after a guilty verdict when COURT_ACTIONS=1 and COURT_REPO are set. The live court has it on.
+- There is a read-only MCP server (docs/MCP.md).
+- The prosecution can run on another model through AIsa. Off by default, and off in every run reported.
+- Snyk code findings went from 4 to 1, and the last one is low (the folder the operator picks). The packages still have open findings with no fix available. Update docs/SECURITY.md: close each weakness whose fix is now in main (check the code for each one), and keep the open ones open.
+- A verdict is safe once the screen says it is entered. A server killed during "ruling" loses that vote.
+
+Rules from the owner:
+- Never name the model provider or its models in README, docs, or CLAUDE.md. "The model" or "a hosted model" is enough. Two Grok model names may stay where the AIsa setting needs them.
+- Nothing about time saved, no hype, no em dashes, spoken language. No AI co-author lines in commits.
+
+The job, in this order:
+1. docs/SUBMISSION.md: final text to paste, with the live link, the repo link, the decision checkpoint 01M9XX81DC00DHPSRD626BM9GR, the team (Anudeep Bonagiri and Shrithik), and a summary built from the best of docs/WRITEUP.md. No placeholders left, except a clearly marked line for a video link.
+2. docs/WRITEUP.md: remove what is out of date (Snyk, GitHub issues, MCP).
+3. README.md: correct every line that main has made untrue. Keep it short.
+4. docs/DEMO.md: follow these seven points in this order: problem; idea; live demo (convict, kill, restart, precedent); meaning over words; memory that grows; why Cognee and Entire; close ("Your team decides once, and it holds for every commit after that."). Say to wait for "entered" before the kill. The restart command on the mini is `~/dev/court-host/court.sh restart`; write it as "the restart command" without the path.
+5. docs/measurements.md and docs/SECURITY.md as above.
+One commit per document. Stop by 3:58 PM PT. Report in under 15 lines: what changed, and what you could not confirm.
