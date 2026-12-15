@@ -134,7 +134,7 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .book:hover { background: #fff; }
 .book.overruled { text-decoration: line-through; opacity: .6; transform: rotate(8deg); }
 .book.failed { outline: 2px dashed #fff; outline-offset: -3px; }
-.bare { font-size: 14px; color: #e8cfa6; align-self: center; }
+.bare { font-size: 16px; color: #e8cfa6; align-self: center; }
 .shelf.proud, .shelf.searched { outline: 5px solid var(--gold); }
 
 #parody { position: absolute; z-index: 10; bottom: 5px; right: 24px; font-size: 15px; font-weight: 600; color: #f1ddbd; }

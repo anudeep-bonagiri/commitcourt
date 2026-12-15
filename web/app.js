@@ -538,8 +538,8 @@
         b.addEventListener("click", () => openCase(c.number));
         books.append(b);
       }
-      if (!cases.length) books.append(el("span", "bare", "empty"));
-      r.append(books, el("small", "", title));
+      if (!cases.length) books.append(el("span", "bare", "No cases yet"));
+      r.append(el("small", "", title), books);
       return r;
     };
     shelf.replaceChildren(row("This room's cases", roomCases(), "room"), row("Sample cases", sampleCases(), "sample"));
