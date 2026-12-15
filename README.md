@@ -72,6 +72,24 @@ Stop the server before `make load`. The store allows one process at a time.
 
 To look at the screen without a server or a model, see `web/README.md`. The API is in `docs/api-contract.md`.
 
+## Who can do what
+
+The server listens only on your own computer unless you change `COURT_HOST`. Before you open it to anyone else, set `COURT_PRESENTER_KEY`.
+
+| Who | Can do |
+|---|---|
+| Anyone who can reach the court | Watch, vote, and ask the clerk |
+| The presenter, with the key | Arraign a commit, close the vote, appeal, expunge |
+
+- With neither `COURT_PRESENTER_KEY` nor `COURT_PROXY_SECRET` set, the court treats this as local development and blocks nobody. The spending limits still apply.
+- If `COURT_PROXY_SECRET` is set, the API only answers requests that carry that secret, and the server refuses to start unless the presenter key has 16 characters or more.
+- A vote belongs to a browser, through a signed cookie. Someone who clears their cookies can vote again. This is for a room of people, not for an election.
+- There are limits on votes, clerk questions and wrong keys. The defaults are in `court/guard.py`.
+
+A public page can run on Vercel and forward requests to the machine that holds the memory and the model key. Vercel gets neither of those. The code is in `deploy/vercel/`, and `scripts/deploy_web.sh` prepares it.
+
+The diff and the prompt of a commit on trial are sent to the model provider. Do not try a commit you may not share.
+
 ## Spending limits
 
 Every paid model call is counted in `court/budget.py`. The court sets aside the most a call could cost before sending it, then replaces that with the real cost. When the limit is reached, the call is not made and the screen says so. The count is kept on disk, so a restart does not reset it.
