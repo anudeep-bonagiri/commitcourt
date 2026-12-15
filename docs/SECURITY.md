@@ -8,9 +8,12 @@ Scanned on December 15, 2026 with the Snyk command line 1.1309.1. "First" and "l
 |---|---|---|---|---|---|
 | Packages (`requirements.txt`, 173 dependencies) | first | 2 | 5 | 9 | 1 |
 | | last | 2 | 5 | 9 | 1 |
-| Code, whole repository | last, 3:46 PM | 0 | 1 | 0 | 2 |
+| Code, the court as it was at 3:05 PM | first | 0 | 1 | 2 | 1 |
+| Code, whole repository | last, 3:54 PM | 0 | 0 | 0 | 1 |
 
-We fixed three findings in the court's own code: two about commands and one about the voting address on the page. In `court/`, `server.py` and `web/` one low finding is left. The other two are in the Vercel function and in a test.
+The first scan found four problems in our code. We fixed three of them. A later scan found two more, in the Vercel function and in a test, and we fixed those too. One low finding is left.
+
+To scan again: `make scan`.
 
 Package counts are distinct issues. No Snyk finding is suppressed, and there is no `.snyk` file.
 
@@ -31,15 +34,15 @@ One medium finding has a fix: gunicorn 27.0.0. Cognee 1.6.13 requires a version 
 | Finding | What changed |
 |---|---|
 | Command injection, `court/docket.py` (2 medium) | Only a full commit id or a checkpoint id of a known form reaches a command, and the docket folder must be a git repository. Arguments go as a list and no shell is used. |
-| Voting address, `web/app.js` | The address is built from the page's own origin and written as text. |
+| Voting address, `web/app.js` (1 high) | The address is built from the page's own origin and written as text. |
+| Request forgery, `deploy/vercel/api` (1 high) | The path sent to the court is now our own text from a list of nine, never the visitor's. The host comes from a server setting, and redirects are not followed. |
+| Hard-coded secret, `tests/test_vercel_proxy.py` (1 low) | The test makes up a new value on every run. |
 
 ## Code: still reported
 
 | Finding | Why we left it |
 |---|---|
-| Request forgery, `deploy/vercel/api` (1 high) | The host comes from a server setting. The path must match one of nine fixed paths exactly, and redirects are not followed. |
 | Path traversal, `court/config.py` (1 low) | The value is the store folder the operator picks. No request can change it. |
-| Hard-coded secret, `tests/test_vercel_proxy.py` (1 low) | An invented value for a stub server. |
 
 ## Review by hand: what Snyk did not find
 

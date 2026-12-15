@@ -100,7 +100,7 @@ The code that came out of it is commit `706de66`. The checkpoint is attached to 
 | Multi-agent shared memory | Two lawyers and a judge share one graph. Each lawyer recalls only their own notes | `court/sdk.py`, `tests/test_isolation.py` |
 | Agent actions, not just answers | A guilty verdict opens a GitHub issue with the rule, the vote and the case it follows. This is on in the live court | `court/actions.py`, `court/trial.py`, `tests/test_sentence.py` |
 | Visible memory | The screen draws the graph as a 3D map where items with similar meaning sit close together, and lights what was cited | `web/graph.js`, `court/meaning.py` |
-| Secure the app | We scanned with Snyk and fixed three code findings. What is still open is listed | `docs/SECURITY.md` |
+| Secure the app | We scanned with Snyk and fixed five code findings. One low one is left, and the open package findings are listed | `docs/SECURITY.md` |
 
 ## What it does not do
 
