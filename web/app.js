@@ -36,7 +36,7 @@
     });
   }
   function skip() { [...skips].forEach((f) => f()); }
-  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally")) skip(); });
+  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally, #lines, #foot, .chip")) skip(); });
 
   // ---------- state ----------
   let state = null;
@@ -221,8 +221,8 @@
     const items = keys.filter((k) => k !== open).map((k) => {
       const said = t[k] && (show.done[k] || show.current === k);
       const rule = said && distinct(t[k].citations).find((c) => c.kind === "statute");
-      const text = k === "brief" ? "in short" : k === "ruling" ? "the ruling" : !said ? "preparing" : rule ? rule.label : "no rule cited";
-      return [k, k === "brief" || k === "ruling" ? "The judge" : SPEAKERS[k].role, text];
+      const text = k === "brief" ? "in short" : k === "instructions" && open === "brief" ? "the whole speech" : k === "ruling" ? t.ruling.verdict : !said ? "preparing" : rule ? rule.label : "no rule cited";
+      return [k, k === "ruling" ? "The ruling" : k === "brief" ? "The judge" : SPEAKERS[k].role, text];
     });
     const box = $("lines");
     const key = JSON.stringify(items);
@@ -448,7 +448,8 @@
   function arrange(view, t) {
     const speaking = /args|judge|ruling/.test(view);
     $("lines").hidden = !speaking;
-    const voting = view === "judge" && t.phase === "voting";
+    // The vote board takes the right column, whoever is still speaking.
+    const voting = speaking && t.phase === "voting";
     let open = null;
     if (view === "precedent") open = "ruling";
     if (speaking) {
@@ -458,7 +459,7 @@
       if (open === "brief" && !voting) open = "instructions";
     }
     if (open === "brief") paintBrief(t);
-    const right = view === "ruling" || view === "precedent" || (view === "args" && open === "defense");
+    const right = view === "ruling" || view === "precedent" || (view === "args" && open === "defense" && !voting);
     const before = stage.dataset.open;
     stage.dataset.open = open || "";
     stage.dataset.side = right ? "right" : "left";
@@ -942,7 +943,8 @@
       $("vote-url").textContent = "Phones cannot open localhost. Use this computer's network address.";
       return;
     }
-    $("vote-url").append("Vote on your phone ", el("b", "", `${vote.host}${vote.pathname}`));
+    $("vote-url").textContent = "Vote on your phone";
+    $("vote-address").textContent = `${vote.host}${vote.pathname}`;
     const rows = Court.qr(vote.href);
     if (!rows) return; // too long for a code: the address above still works
     const NS = "http://www.w3.org/2000/svg";
