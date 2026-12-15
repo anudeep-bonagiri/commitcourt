@@ -1,5 +1,7 @@
 """The court's public SDK: what happens in a trial, one function per step."""
 
+import re
+import unicodedata
 from collections.abc import Callable
 from typing import Literal
 
@@ -12,6 +14,7 @@ from court.errors import Conflict, CourtError, NotFound
 from court.memory import Hit, Link, Node
 
 QUOTE_LIMIT = 280
+SOURCE_ID = re.compile(r"\[(?=\s*s\s*\d)", re.I)  # the opening bracket of [S9]
 Side = Literal["prosecution", "defense"]
 
 
@@ -81,7 +84,8 @@ class Sources:
 
     def render(self) -> str:
         body = "\n\n".join(
-            f"[{key}] {hit.kind}: {hit.label}\n{_fence(hit.text)}" for key, hit in self.by_id.items()
+            f"[{key}] {hit.kind}: {' '.join(clean(hit.label).split())}\n{clean(hit.text)}"
+            for key, hit in self.by_id.items()
         )
         return f"<sources>\n{body}\n</sources>"
 
@@ -95,8 +99,15 @@ class Sources:
         return f"`sources` must contain the id of {what}."
 
 
-def _fence(text: str) -> str:
-    return text.replace("<sources>", "").replace("</sources>", "")
+def clean(text: str) -> str:
+    """Text from outside, made safe to stand among the sources.
+
+    Only the court writes a tag or a source id. A commit that contains one keeps its words
+    but loses the bracket: there is no `<` left to close the block with, and `[S9]` becomes
+    `(S9]`. Invisible characters go first, so none can hide inside an id.
+    """
+    seen = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
+    return SOURCE_ID.sub("(", seen.replace("<", "‹").replace(">", "›"))
 
 
 def _citations(hits: list[Hit]) -> list[Citation]:
@@ -275,7 +286,7 @@ def write_holding(charged: Charge, verdict: str, guilty: int, not_guilty: int) -
     sources = Sources([charged.rule, *[h for h in procedure if h.kind == "Procedure"][:3]])
     draft = model.structured(
         prompts.RULING,
-        f"What the commit did: {_fence(charged.facts)}\nThe vote: {guilty} guilty, "
+        f"What the commit did: {clean(charged.facts)}\nThe vote: {guilty} guilty, "
         f"{not_guilty} not guilty.\nThe verdict: {verdict}.\n\n{sources.render()}",
         HoldingDraft,
     )

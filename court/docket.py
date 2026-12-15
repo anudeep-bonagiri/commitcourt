@@ -78,8 +78,12 @@ def find(sha: str) -> Commit:
     return matches[0]
 
 
-def _clip(text: str, limit: int) -> str:
-    return text if len(text) <= limit else text[:limit] + "\n[cut]"
+def _clip(text: str, limit: int, what: str) -> str:
+    """A long text is cut, and says so before its first line and after its last one."""
+    if len(text) <= limit:
+        return text
+    note = f"[The court cut {what} short: only the first {limit} of {len(text)} characters are here.]"
+    return f"{note}\n{text[:limit]}\n{note}"
 
 
 def diff(commit: Commit) -> str:
@@ -88,7 +92,7 @@ def diff(commit: Commit) -> str:
         "git", "show", "--no-ext-diff", "--no-textconv", "--no-color",
         "--format=%b", "--stat", "--patch", commit.sha,
     )  # fmt: skip
-    return _clip(shown.strip(), DIFF_LIMIT)
+    return _clip(shown.strip(), DIFF_LIMIT, "the diff")
 
 
 def checkpoint_prompt(commit: Commit) -> str | None:
@@ -102,4 +106,4 @@ def checkpoint_prompt(commit: Commit) -> str | None:
     transcript = shown.partition("Transcript (checkpoint scope)")[2]
     turns = re.findall(r"^\[User\] (.*?)(?=^\[\w+\] |\Z)", transcript, re.M | re.S)
     asked = "\n".join(turn.strip() for turn in turns)
-    return _clip(asked, PROMPT_LIMIT) if asked else None
+    return _clip(asked, PROMPT_LIMIT, "the prompt") if asked else None
