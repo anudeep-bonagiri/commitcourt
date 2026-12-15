@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>basmyzxi7</task-id>
+<tool-use-id>toolu_01JD4hTkw1QJnVqdQsK3fy45</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-cruze-dev-commitcourt-work-mcp/efcc34eb-5601-4d9c-98c7-5cd2763e8b67/tasks/basmyzxi7.output</output-file>
+<status>completed</status>
+<summary>Background command "Add tests for the store lock and run the MCP tests again" completed (exit code 0)</summary>
+</task-notification>
