@@ -2,11 +2,12 @@
 
 Usage: court_process.py load | try SHA [GUILTY NOT_GUILTY] | cases | notes
        court_process.py appeal N | expunge N | weight N | crash SHA | finish
-       court_process.py precedent SHA
+       court_process.py precedent SHA | kill ruling|entering|entered SHA
 """
 
 import json
 import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -69,6 +70,18 @@ def main() -> None:
         os.environ["COURT_RECALL"], before = "off", len(stub_model.calls)
         out["recall_off"] = precedent.check(commit, charged) is not None
         out["model_asked"] = len(stub_model.calls) > before
+    elif command == "kill":
+        phase, sha = rest
+
+        def die(*_):
+            os.kill(os.getpid(), signal.SIGKILL)
+
+        if phase == "ruling":
+            sdk.write_holding = die
+        elif phase == "entering":
+            cases._enter_case = die
+        hold_trial(Courtroom(), sha, 3, 0)
+        die()
     elif command == "finish":
         out = cases.finish_pending()
     elif command == "notes":

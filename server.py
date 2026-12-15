@@ -28,12 +28,14 @@ def _open_court() -> None:
         room.finish_pending()
         memory.recall("warm up", [cases.LAW], 1)  # loads the embedding model
         meaning.chart(memory.shown_graph())
-    except CourtError as error:
+    except Exception as error:
         log.error("The court did not open cleanly: %s", error)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Before the first request, so that no trial can start ahead of an unfinished verdict.
+    log.warning("The court opens. Verdicts still to be entered: %d", room.expect_pending())
     threading.Thread(target=_open_court, daemon=True).start()
     yield
 

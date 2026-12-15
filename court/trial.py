@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from court import actions, cases, memory, precedent, sdk
 from court.cases import Case, Issue
 from court.docket import Commit
-from court.errors import Conflict, CourtError, ModelUnavailable
+from court.errors import Conflict, CourtError
 from court.precedent import PathStep
 from court.sdk import Charge, Speech
 
@@ -93,6 +93,9 @@ class Courtroom:
         with self._lock:
             if self._trial and self._trial.phase not in DONE:
                 raise Conflict("A trial is already under way.")
+            if any(case.status == "entering" for case in self._filing.values()):
+                # It may be the very precedent this commit has to be judged by.
+                raise Conflict("A verdict is still being entered. Try again in a moment.")
             self._trial = Trial(id=str(uuid4()), commit=commit)
             self._charge, self._votes = None, {}
             self._started = time.monotonic()
@@ -187,8 +190,9 @@ class Courtroom:
         verdict = "GUILTY" if tally.guilty > tally.not_guilty else "NOT GUILTY"
         try:
             holding = sdk.write_holding(charged, verdict, tally.guilty, tally.not_guilty)
-        except ModelUnavailable:
-            # The room has spoken. Its verdict is entered even when no one can phrase it.
+        except CourtError:
+            # The room has spoken and the vote is closed. Its verdict is entered even when
+            # the model or a recall fails and no one can phrase it.
             found = "broke" if verdict == "GUILTY" else "did not break"
             holding = sdk.Holding(
                 holding=f"The room found that this commit {found} {charged.statute}.",
@@ -251,14 +255,19 @@ class Courtroom:
                 self._trial.issue = issue
                 self._trial.ruling = self._trial.ruling.model_copy(update={"issue": issue})
 
-    def finish_pending(self) -> None:
-        """Enter what an earlier run was still writing. Until then it shows as entering."""
+    def expect_pending(self) -> int:
+        """Show what an earlier run was still writing as entering, before any request."""
         waiting = cases.pending()
         with self._lock:
             self._filing.update({case.number: case for case in waiting})
+        return len(waiting)
+
+    def finish_pending(self) -> None:
+        """Enter it. No trial can start until that is done or has failed."""
+        waiting = cases.pending()
         try:
             cases.finish_pending()
-        except CourtError:
+        except Exception:
             with self._lock:
                 for case in waiting:
                     self._filing[case.number] = case.model_copy(update={"status": "failed"})

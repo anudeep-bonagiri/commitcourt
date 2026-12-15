@@ -1,0 +1,100 @@
+"""The courtroom alone, with a STUB for memory and model: what a trial does when they fail."""
+
+import threading
+import time
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from court import cases, precedent, sdk, trial
+from court.cases import Case, Issue
+from court.docket import Commit
+from court.errors import Conflict, MemoryUnavailable
+
+COMMIT = Commit(sha="a" * 40, subject="STUB", author="STUB", date="2026-12-15")
+SPEECH = sdk.Speech(text="STUB", citations=[])
+
+
+def a_case(number=1, **changes) -> Case:
+    return Case(**{
+        "number": number, "name": "STUB", "title": "STUB", "statute": "STUB", "guilty": 1,
+        "not_guilty": 0, "verdict": "GUILTY", "holding": "STUB", "sentence": "STUB",
+        "source": "room", "status": "entering", "decided_by": "room", **changes,
+    })  # fmt: skip
+
+
+@pytest.fixture
+def room(monkeypatch):
+    numbers = iter(range(1, 100))
+    charged = SimpleNamespace(statute="STUB", facts="STUB")
+    monkeypatch.setattr(sdk, "arraign", lambda sha: COMMIT)
+    monkeypatch.setattr(sdk, "charge", lambda commit: charged)
+    monkeypatch.setattr(sdk, "argue", lambda *_: SPEECH)
+    monkeypatch.setattr(sdk, "instruct", lambda *_: SPEECH)
+    monkeypatch.setattr(sdk, "write_holding", lambda *_: sdk.Holding(holding="H", sentence="S"))
+    monkeypatch.setattr(precedent, "check", lambda *_: None)
+    monkeypatch.setattr(cases, "next_number", lambda: next(numbers))
+    monkeypatch.setattr(cases, "file_verdict", lambda *_: None)
+    monkeypatch.setattr(cases, "get", lambda number: None)
+    monkeypatch.setattr(cases, "record_issue", lambda *_: None)
+    monkeypatch.setattr(trial, "carry_out_sentence", lambda t: Issue(opened=False, reason="STUB"))
+    return trial.Courtroom()
+
+
+def until(condition):
+    for _ in range(200):
+        if condition():
+            return
+        time.sleep(0.01)
+    raise AssertionError("it never happened")
+
+
+def to_vote(room):
+    room.arraign(COMMIT)
+    until(lambda: room.trial().phase == "voting")
+
+
+def convict(room):
+    to_vote(room)
+    room.vote(uuid4(), True)
+    room.close()
+
+
+def test_a_recall_timeout_after_the_vote_does_not_lose_the_verdict(room, monkeypatch):
+    def timeout(*_):
+        raise MemoryUnavailable("STUB timeout")
+
+    monkeypatch.setattr(sdk, "write_holding", timeout)
+    convict(room)
+    until(lambda: room.trial().phase in trial.DONE)
+    assert room.trial().phase == "closed", room.trial().error
+    assert room.trial().ruling.verdict == "GUILTY"
+
+
+def test_no_new_trial_while_a_verdict_from_before_the_restart_is_entered(room, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(cases, "pending", lambda: [a_case()])
+    monkeypatch.setattr(cases, "finish_pending", gate.wait)
+    assert room.expect_pending() == 1
+    with pytest.raises(Conflict, match="still being entered"):
+        room.arraign(COMMIT)
+    replay = threading.Thread(target=room.finish_pending)
+    replay.start()
+    with pytest.raises(Conflict, match="still being entered"):
+        room.arraign(COMMIT)
+    gate.set()
+    replay.join()
+    to_vote(room)
+
+
+def test_a_failed_replay_does_not_block_the_court_for_good(room, monkeypatch):
+    def broken():
+        raise ValueError("STUB")
+
+    monkeypatch.setattr(cases, "pending", lambda: [a_case()])
+    monkeypatch.setattr(cases, "finish_pending", broken)
+    room.expect_pending()
+    with pytest.raises(ValueError):
+        room.finish_pending()
+    to_vote(room)
