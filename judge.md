@@ -17,20 +17,20 @@ Source of truth: [`docs/official-problem-statement.pdf`](docs/official-problem-s
 | # | Requirement (from the PDF) | What Commit Court shows | Proof to run | Done |
 |---|---|---|---|---|
 | 1 | **Two small sources in Cognee.** At least two distinct sources, small, sample data. | `data/court_rules.md` (the statutes) and `data/case_law.md` (sample past rulings), in the node sets `law` and `precedent`. Each trial's Entire checkpoint is a third. | `make load` prints both file names; `/api/graph` has statute and case nodes. | [ ] |
-| 2 | **Runtime recall.** The agent calls Cognee while it runs. Pre-computed, hard-coded answers do not count. | Every argument and every instruction is a scoped `cognee.recall` followed by one structured call whose only law is what was recalled. | Grep `court/`, `server.py` and `scripts/` for a statute, a verdict, a case number or a checkpoint ID: there must be none. | [ ] |
-| 3 | **Memory across a fresh start.** Restart the app and show an answer or action that depends on earlier learning. | The room convicts a commit, the server is killed and restarted, and at the next trial the judge cites the room's case by its number and its vote. | `tests/test_persistence.py`, then the same thing live. | [ ] |
+| 2 | **Runtime recall.** The agent calls Cognee while it runs. Pre-computed, hard-coded answers do not count. | Every charge, argument, instruction and precedent ruling is a scoped `cognee.recall` followed by one structured call whose only law is what was recalled. | Grep `court/`, `server.py` and `scripts/` for a statute, a verdict, a case number or a checkpoint ID: there must be none. | [ ] |
+| 3 | **Memory across a fresh start.** Restart the app and show an answer or action that depends on earlier learning. | The room convicts a commit, the server is killed and restarted, and the judge convicts the next commit that breaks the same rule without a new vote, citing the room's case by its name and its vote. | `tests/test_precedent.py` and `tests/test_persistence.py`, then the same thing live. | [ ] |
 | 4 | **Built with Entire, with one decision checkpoint.** `entire enable` before the first coding-agent change, checkpoints pushed with the code. | Every commit carries an `Entire-Checkpoint` trailer; the docket lists them. One real decision with its checkpoint ID written down in the handoff. | `entire status`, `entire checkpoint list`, `entire checkpoint explain <id>`. | [ ] |
-| 5 | **Load-bearing integration.** If the app works the same with Cognee removed, it is disqualified. | With recall off, counsel and the judge have nothing to cite: no statute, no precedent. | `tests/test_cognee_off.py`. | [ ] |
+| 5 | **Load-bearing integration.** If the app works the same with Cognee removed, it is disqualified. | With recall off, the court has no evidence, statute or case, and the trial cannot be held. | `tests/test_cognee_off.py`. | [ ] |
 
 ## 2. Judging criteria (the score)
 
 | Criterion | Weight | What judges look for | Commit Court's evidence | Where we are weak |
 |---|---|---|---|---|
-| Depth of Cognee integration | 25% | Graph memory that is load-bearing, recalled at runtime, persistent across sessions. | All four operations are court procedure: remember (a verdict is entered), recall (counsel argue, the judge cites), improve (an appeal), forget (expungement). Each counsel has a private notes node set on the shared graph. | If recall paraphrases instead of quoting a case number and vote, the citation is weak. Verdict records are written explicitly for that reason. |
-| Technical execution | 25% | A working demo, clean architecture, sensible error handling. | Small SDK (`court/sdk.py`), FastAPI backend to a written contract, structured outputs, cognify in the background, a failed phase is a clear `detail`. | A trial is several metered calls in a row (about a minute before voting opens). |
-| Real-world impact | 20% | A real bottleneck solved, a clear user, **measurable time saved**. | User: a team reviewing AI-written commits. A finding arrives with its rule, its precedent and the checkpoint that shows the author's intent. | No number yet. Needs one measure, for example review findings that cite a rule without a reviewer looking it up. |
+| Depth of Cognee integration | 25% | Graph memory that is load-bearing, recalled at runtime, persistent across sessions. | All four operations are court procedure: remember (a verdict is entered), recall (counsel argue, the judge cites), improve (an appeal), forget (expungement). Each counsel has a private notes node set on the shared graph. | Cases, statutes and their links are written as typed nodes by our own Cognee pipeline, not extracted by a model. Be ready to explain why: the judge rules on those links, so they must be exact. |
+| Technical execution | 25% | A working demo, clean architecture, sensible error handling. | Small SDK (`court/sdk.py`), FastAPI backend to a written contract, structured outputs, cognify in the background, a failed phase is a clear `detail`. | A full trial is four or five metered calls in a row. |
+| Real-world impact | 20% | A real bottleneck solved, a clear user, **measurable time saved**. | User: a team reviewing AI-written commits. One human decision is reused on every later commit that breaks the same rule, with the rule, the case and the checkpoint shown. | `seconds` on each trial measures arraignment to ruling, so a room trial and a precedent ruling can be compared. No live figure is recorded yet. |
 | Use of Entire | 15% | A clear decision story from a real checkpoint. Extra credit for giving the checkpoint to the app or using a Trail. | The checkpoint is the evidence in every trial (`entire checkpoint explain`), and the clerk answers how the court was built from a checkpoint in Cognee. | Needs a decision worth telling. Note the checkpoint ID the moment a real decision happens. |
-| Demo and storytelling | 10% | A clear before-and-after, visible memory, a tight live demo. | Before: the judge cites only sample cases. After: the room votes, restart, the judge cites the room. | Slow calls on stage. Pre-load the store and arraign a commit whose evidence is already stored. |
+| Demo and storytelling | 10% | A clear before-and-after, visible memory, a tight live demo. | Before: no room case, so the room must vote. After a restart: the judge follows the room's case alone. | Slow calls on stage. Pre-load the store and arraign a commit whose evidence is already stored. |
 | Security | 5% | Code free of vulnerabilities (Snyk). | Subprocess calls are argument lists with a timeout, request bodies are validated, evidence is fenced in prompts. | Scan not run yet. |
 
 ## 3. Bonus criteria (extra points)
@@ -40,7 +40,7 @@ Source of truth: [`docs/official-problem-statement.pdf`](docs/official-problem-s
 | App explains its own development | Checkpoint excerpt plus its ID loaded into Cognee, so the app answers a question about how it was built. | The clerk (`court/clerk.py`, `POST /api/clerk`). | [ ] |
 | Memory that learns | `improve` or a feedback loop makes the graph better during the demo. | An appeal: the room overturns a precedent (`POST /api/appeal`). | [ ] |
 | Cognee MCP server | The agent reads and writes memory through an MCP server. | `court/mcp_server.py`, our own MCP server over the court's Cognee graph, registered in `.mcp.json`. | [ ] |
-| Ontology grounding | A domain ontology so the graph uses our entities and relations. | `data/court_ontology.owl` grounds every cognify and is rendered into the extraction prompt. | [ ] |
+| Ontology grounding | A domain ontology so the graph uses our entities and relations. | `data/court_ontology.owl` checks every node kind and link before it is written. | [ ] |
 | Multi-agent shared memory | Two or more agents on one graph, isolated where it matters. | Prosecutor, defense and judge share one graph; each counsel's notes are private (`tests/test_isolation.py`). | [ ] |
 | Agent actions, not just answers | The agent takes real actions based on what it recalls. | A guilty verdict opens a GitHub issue citing the statute, the precedents and the checkpoint (`court/actions.py`, `COURT_ACTIONS=1`). | [ ] |
 | Entire Trails and review agents | Open a Trail with review agents configured and act on at least one finding. | Not planned. | [ ] |
@@ -57,11 +57,11 @@ Source of truth: [`docs/official-problem-statement.pdf`](docs/official-problem-s
 
 ## 5. The demo, checked against what judges want to see
 
-1. **Before.** Arraign a commit. The judge can cite only the sample cases.
+1. **Before.** Arraign a commit that skips a test. No room case exists under the rule, so the judge may not rule alone.
 2. **The trial.** Prosecution and defense argue from the checkpoint and the statutes. The room votes on their phones.
 3. **The verdict.** The tally decides. The ruling is entered into Cognee as a new case.
 4. **Fresh start.** Kill the server on screen and restart it.
-5. **After.** Arraign another commit. The judge cites the room's own case by its number and its vote. The graph lights up the cited nodes.
+5. **After.** Arraign a commit that skips a test in another file. Justice Jensen rules without a vote and cites the room's case. The graph lights up the path: commit, statute, case.
 6. **Entire.** Open the decision checkpoint, then ask the clerk how the court was built.
 
 ## 6. Schedule (PST)
