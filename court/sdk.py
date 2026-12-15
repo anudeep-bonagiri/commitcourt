@@ -155,6 +155,11 @@ def _similar_cases(query: str, known: list[tuple[Case, Hit]]) -> list[Hit]:
     ][:2]
 
 
+def procedure(query: str, top_k: int, keep: int) -> list[Hit]:
+    """The court's own procedure on a question, as Cognee recalls it."""
+    return [hit for hit in memory.recall(query, [LAW], top_k) if hit.kind == "Procedure"][:keep]
+
+
 # --- The steps of a trial ------------------------------------------------------------
 
 
@@ -265,13 +270,12 @@ def argue(side: Side, commit: Commit, charged: Charge) -> Speech:
 def instruct(commit: Commit, charged: Charge) -> Speech:
     """The judge tells the room the rule and the earlier cases under it."""
     linked = cases_under(charged.statute)
-    procedure = memory.recall("burden of proof, the vote, citing precedent", [LAW], 8)
     sources = Sources(
         [
             charged.rule,
             *[hit for _, hit in linked[:4]],
             *_similar_cases(charged.facts, linked),
-            *[hit for hit in procedure if hit.kind == "Procedure"][:4],
+            *procedure("burden of proof, the vote, citing precedent", 8, 4),
         ]
     )
     return _speak(
@@ -285,8 +289,9 @@ def instruct(commit: Commit, charged: Charge) -> Speech:
 
 def write_holding(charged: Charge, verdict: str, guilty: int, not_guilty: int) -> Holding:
     """Put the room's verdict into words. The verdict itself is already decided."""
-    procedure = memory.recall(f"what a {verdict.lower()} verdict requires", [LAW], 6)
-    sources = Sources([charged.rule, *[h for h in procedure if h.kind == "Procedure"][:3]])
+    sources = Sources(
+        [charged.rule, *procedure(f"what a {verdict.lower()} verdict requires", 6, 3)]
+    )
     draft = model.structured(
         prompts.RULING,
         f"What the commit did: {clean(charged.facts)}\nThe vote: {guilty} guilty, "
