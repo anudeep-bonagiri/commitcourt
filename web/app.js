@@ -392,7 +392,8 @@
         a.href = url.href;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        chips.append(a);
+        if (chips.firstChild) chips.firstChild.after(a); // the case is short: the link shares its line
+        else chips.append(a);
       } else if (t.issue.reason) chips.append(el("span", "none", `No GitHub issue: ${t.issue.reason}`));
     }
     const words = el("div", "words");
