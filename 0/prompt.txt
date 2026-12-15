@@ -1,0 +1,28 @@
+<task-notification>
+<task-id>bgzho2hw7</task-id>
+<tool-use-id>toolu_013E1wZrcuNJ6ZiG6xHh73Gd</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commitcourt-live/e989c80c-44f1-4ff3-9c44-8e73acef32c4/tasks/bgzho2hw7.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full test suite on the final code" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Round 2, from the director. Same folder, same branch, one commit per item, no AI co-author lines. An independent review found problems in the files you own (court/trial.py, court/cases.py, court/actions.py, server.py). The full text is /private/tmp/claude-501/s/404441753810/scratchpad/b2/REVIEW.md. Confirm each in the code before changing it. Another session owns court/sdk.py, court/precedent.py, court/docket.py and court/config.py, so stay out of those.
+
+1. THE KILL (finding 1). This is the demo. After the vote closes, the ruling is on screen before Cognee has the case. Catch CourtError, not only ModelUnavailable, when the holding is written, so a recall timeout cannot lose a vote that is already closed. Refuse a new arraignment with a clear 409 while any verdict is still being entered, and fill that list from the register before the replay thread starts. Log one line at start saying how many verdicts were pending. Test it: kill -9 in the ruling phase, in the entering phase, and after entered, and say plainly what survives each time.
+2. Refuse to close a vote that nobody voted in (finding 2).
+3. decided_by has no default: a case without it is never the room's (finding 6).
+4. The issue must land on the trial it belongs to (finding 7), even when a new trial starts while gh is still running.
+5. The words used when the model is down (finding 5): take them from the recalled procedure, or record plainly that no sentence was written.
+6. Votes over plain http: the docs session believes the guard's device cookie is marked Secure, so phones on http would drop it and each tap would count as a new voter. Test it, and fix it if true.
+7. scripts/rehearse.py waits for "entered" and for an empty register before it kills the server, and prints both.
+8. scripts/go_live.sh starts from a clean store with the sample data loaded, so a case left over from a rehearsal cannot skip the first vote on stage. Keep the old store under another name; do not delete it.
+
+9. court/guard.py is yours too. The security session broke it four ways (docs/SECURITY.md on branch security, numbers 1, 2, 3 and 6). At the venue everybody shares one Wi-Fi address, so the first three can stop the demo. Reproduce each with the stub, then fix: one daily limit for all clerk questions together, and the clerk may never spend the last 4 dollars of the total, which is kept for trials; a request with a valid presenter key is never counted, limited or locked out by address; one model slot is always kept for the presenter; every path on the court's own machine needs the proxy secret when it is set, the page, /docs and /openapi.json included.
+
+   The security session already wrote and tested these four fixes: /private/tmp/claude-501/s/404441753810/scratchpad/security-fixes.patch. Read it, take only its court/guard.py part, and add what it lacks (the 4 dollars kept for trials). The court/sdk.py and court/docket.py parts belong to the hardening session.
+
+Items 1, 2, 4 and 9 come first. They decide whether the demo survives a room full of people.
+
+Run the tests for what you touched. Target 3:38 PM PT, stop at 3:42 with whatever is finished and tested. Report real output lines and what you did not check.
