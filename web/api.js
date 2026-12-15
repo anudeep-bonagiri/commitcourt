@@ -35,6 +35,12 @@
   }
   const base = resolveBase();
 
+  Court.OFF = "The court is switched off. Its cases are stored on disk.";
+  // Counted from the state the court sent: what is in its memory, not what is on its way in.
+  Court.backText = (s) => {
+    const n = s.cases.filter((c) => c.status !== "entering" && c.status !== "failed").length;
+    return `The court is back. ${n} ${n === 1 ? "case" : "cases"} on record.`;
+  };
   Court.sentence = (t) => {
     const s = String(t).trim();
     return s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".");
@@ -89,7 +95,7 @@
       } catch (err) {
         if (ctl.signal.aborted) throw err;
         if (PLAIN[res.status]) throw Object.assign(new ApiError(PLAIN[res.status]), { status: res.status });
-        throw new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true);
+        throw Object.assign(new ApiError(`No court API at this address (status ${res.status}, not JSON).`, true), { notCourt: true });
       }
       if (PRESENTER.has(path) && (res.status === 401 || res.status === 403)) {
         Court.presenter.forget();
@@ -102,7 +108,7 @@
     } catch (err) {
       if (err instanceof ApiError) throw err;
       if (ctl.signal.aborted) throw new ApiError(`No answer after ${seconds} seconds.`, path === "/api/state");
-      throw new ApiError("The court server is not reachable.", true);
+      throw new ApiError(Court.OFF, true);
     } finally {
       clearTimeout(timer);
     }
@@ -127,6 +133,8 @@
       },
       heard() { heard = Date.now(); since = 0; error = null; told = false; },
       failed(err) { error = err; },
+      // Somebody pressed a button and got no answer: that is news now.
+      tell(err) { since = since || Date.now(); error = err; told = true; },
       waiting: () => Boolean(error),
       // null while there is nothing to say, else how long it has been silent.
       silence() {
@@ -134,7 +142,9 @@
         const ms = Date.now() - since;
         if (ms < PATIENCE_MS && !told) return null;
         if (!document.hidden) told = true;
-        return { since, seconds: Math.floor(ms / 1000), message: error ? error.message : "The court server is not reachable." };
+        // An address that never was a court is not a court that is switched off.
+        const off = !error || (error.unreachable && !(error.notCourt && !heard));
+        return { since, seconds: Math.floor(ms / 1000), message: off ? Court.OFF : error.message };
       },
     };
   })();

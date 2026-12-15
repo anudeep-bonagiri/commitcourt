@@ -168,7 +168,7 @@
   Court.mock = {
     async call(method, path, body) {
       await new Promise((r) => setTimeout(r, path === "/api/state" ? 20 : 500));
-      if (Date.now() < offUntil) throw fail("The court server is not reachable.", true);
+      if (Date.now() < offUntil) throw fail(Court.OFF, true);
       return copy(ROUTES[`${method} ${path}`](body || {}));
     },
     // Like killing the process: the open trial goes, the record stays.

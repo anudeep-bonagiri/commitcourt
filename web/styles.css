@@ -32,10 +32,6 @@ button:disabled { opacity: .55; cursor: default; }
 .dust { position: absolute; border-radius: 50%; background: #ead2a8; }
 .piece, .actor { position: absolute; display: block; pointer-events: none; }
 .actor svg { display: block; width: 100%; overflow: visible; }
-#dark { position: absolute; left: -480px; top: -200px; width: 2400px; height: 1300px; background: #0c0704; opacity: 0; pointer-events: none; transition: opacity .25s; }
-#stage[data-power="off"] #dark { opacity: .9; }
-#stage[data-power="off"] main { opacity: .12; }
-#stage[data-power="off"] main .watch { visibility: hidden; }
 
 /* ---- bar ---- */
 #bar { position: absolute; left: -480px; right: -480px; top: -200px; height: 274px; padding: 200px 504px 0; background: var(--dark); color: #fff; display: flex; align-items: center; gap: 24px; }
@@ -46,11 +42,13 @@ button:disabled { opacity: .55; cursor: default; }
 nav { display: flex; gap: 22px; }
 nav button { font-size: 18px; font-weight: 600; padding: 6px 2px; background: none; color: #fff; white-space: nowrap; }
 nav button:hover { background: none; text-decoration: underline; text-underline-offset: 5px; }
-#notice { position: absolute; z-index: 8; top: 92px; left: 604px; right: 24px; padding: 18px 28px; border-radius: 18px; box-shadow: var(--soft); font-size: 25px; line-height: 1.25; font-weight: 800; text-align: center; background: #f6cd68; color: var(--ink); }
+/* Low in the room, over the back rows, so the trial above stays in view. */
+#notice { position: absolute; z-index: 8; top: 752px; left: 340px; width: 760px; min-height: 76px; padding: 16px 28px; border-radius: 18px; box-shadow: var(--soft); font-size: 24px; line-height: 1.25; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 20px; text-align: center; background: var(--paper); color: var(--ink); }
+#notice .secs:not(:empty) { display: inline-block; min-width: 52px; margin-left: 10px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .watch { display: table; margin: 10px 0 0; padding: 10px 24px; font-size: 20px; font-weight: 700; background: var(--dark); color: #fff; border-radius: 99px; text-decoration: none; transition: transform .18s var(--ease); }
 .watch:hover { background: #55351d; }
-#notice .watch { margin: 10px auto 2px; background: var(--paper); color: var(--ink); }
-#notice.bad { background: var(--guilty); color: #fff; }
+#notice .watch { margin: 0; padding: 8px 22px; }
+#notice.bad { color: var(--guilty); }
 
 /* ---- panels ---- */
 .panel { position: absolute; background: var(--paper); border-radius: 18px; box-shadow: var(--soft); padding: 20px 26px; display: none; }
@@ -187,6 +185,7 @@ body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-h
   #mini .count b { font-size: 72px; }
   #mini-vote { display: block; background: var(--dark); color: #fff; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; padding: 20px; border-radius: 999px; transition: transform .12s ease-out; }
   #mini-vote:active { transform: scale(.97); }
+  #mini-down { background: #fff; border-radius: 18px; box-shadow: 0 2px 14px rgba(74, 40, 12, .12); padding: 16px 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
   #mini .watch { display: block; margin: 0; background: none; color: var(--ink); text-align: center; }
   #mini .watch[hidden] { display: none; }
   #mock { right: 9px; border-radius: 18px; font-size: 15px; padding: 8px 12px; }
@@ -283,7 +282,6 @@ canvas { width: 100%; height: 36rem; max-height: 60vh; background: #050b1c; bord
   .book.new { animation: shelve .45s var(--ease); }
   .book.entering { animation: glow2 .8s ease-in-out infinite alternate; }
   .shelf.proud { animation: proud .9s ease-in-out 4; }
-  .flicker { animation: flicker 1.3s linear; }
   .step, #notice { animation: rise .4s var(--ease); }
   .arrow i { animation: grow .4s var(--ease); }
   .arrow b { animation: show .2s ease-out .28s backwards; }
@@ -320,7 +318,6 @@ canvas { width: 100%; height: 36rem; max-height: 60vh; background: #050b1c; bord
 @keyframes rise { from { transform: translateY(18px) scale(.985); opacity: 0; } }
 @keyframes shelve { from { transform: translate(30px, -56px) rotate(16deg); opacity: 0; } 70% { transform: translate(0, 2px) rotate(-2deg); opacity: 1; } }
 @keyframes proud { 50% { transform: scale(1.05); } }
-@keyframes flicker { 0%, 14%, 30% { opacity: .9; } 8%, 22% { opacity: .25; } 45% { opacity: .6; } 60% { opacity: .1; } 100% { opacity: 0; } }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes show { from { opacity: 0; } to { opacity: 1; } }
 @keyframes twinkle { from { transform: scale(.3); opacity: .3; } }

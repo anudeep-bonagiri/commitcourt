@@ -528,7 +528,7 @@
     const ruled = Boolean(t && t.ruling && show.gavel);
     const byVote = ruled && (t.decided_by || t.ruling.decided_by) !== "precedent";
     let lines;
-    if (!state) lines = [["strong", "", down ? "The court is offline" : "Opening the court"]];
+    if (!state) lines = [["strong", "", "Opening the court"]];
     else if (!t) {
       const last = roomCases().filter((c) => c.status !== "failed").pop();
       lines = [["strong", "", "No commit is on trial right now"]];
@@ -548,8 +548,9 @@
     $("mini-g").textContent = n.guilty;
     $("mini-n").textContent = n.not_guilty;
     $("mini-vote").textContent = voting ? "Vote now" : "Go to the voting page";
-    $("mini-down").hidden = !down;
-    if (down) $("mini-down").textContent = `${down.message} Trying again.`;
+    $("mini-down").hidden = !(down || back);
+    const news = down ? `${down.message} ${down.seconds} s` : back ? Court.backText({ cases: visibleCases() }) : "";
+    if ($("mini-down").textContent !== news) $("mini-down").textContent = news;
     const idle = Boolean(state) && !down && (!t || t.phase === "closed" || t.phase === "failed");
     $("mini-watch").hidden = Court.isMock || !(idle || (down && !$("notice").querySelector(".watch").hidden));
   }
@@ -630,42 +631,43 @@
     if ($("sheet").open && sheetKind === "cases") openCases();
   }
 
-  // ---------- server up, down, restarted ----------
-  let restarted = null;
-  // An outage first offers nothing but the dark room. A page that never reached a
-  // court offers the example after 10 seconds. One that had a court waits 25, so
-  // a planned restart passes without it.
+  // ---------- server up, down, back ----------
+  let hideNotice = null;
+  let back = false; // the notice says the court is back; its count follows the state
+  // A page that never reached a court offers the example after 10 seconds. One that
+  // had a court waits 25, so a planned restart passes without it.
   const everConnected = () => Boolean(state) || Boolean(sessionStorage.getItem(STARTED));
-  function paintNotice(message) {
+  function paintNotice(text, bad) {
     const n = $("notice");
-    const watch = n.querySelector(".watch");
-    const gone = down ? Math.floor((Date.now() - down.since) / 1000) : 0;
-    watch.hidden = Court.isMock || !down || gone < (everConnected() ? 25 : 10);
-    if (down) {
-      n.className = "bad";
-      $("notice-text").textContent = `${down.message} Trying again. ${gone} s`;
-      n.hidden = false;
-      return;
+    n.querySelector(".watch").hidden = Court.isMock || !down || down.seconds < (everConnected() ? 25 : 10);
+    if (down) { text = down.message; back = false; }
+    const secs = down ? `${down.seconds} s` : "";
+    n.className = bad && !down ? "bad" : "";
+    if ($("notice-text").dataset.text !== text) {
+      $("notice-text").dataset.text = text;
+      // The seconds tick for the eye only: a screen reader hears the sentence once.
+      const clock = el("span", "secs");
+      clock.setAttribute("aria-hidden", "true");
+      $("notice-text").replaceChildren(text, clock);
     }
-    if (message) {
-      n.className = message.bad ? "bad" : "good";
-      $("notice-text").textContent = message.text;
-      n.hidden = false;
-      clearTimeout(restarted);
-      restarted = setTimeout(() => { if (!down) n.hidden = true; }, message.bad ? 9000 : 14000);
-    } else if (n.className === "bad") n.hidden = true;
+    $("notice-text").lastChild.textContent = secs;
+    n.hidden = false;
   }
-  const complain = (err) => paintNotice({ bad: true, text: err.message });
-
-  async function lightsBack() {
-    stage.dataset.power = "off";
-    await pause(1100);
+  function say(text, ms, bad) {
+    paintNotice(text, bad);
+    clearTimeout(hideNotice);
+    hideNotice = setTimeout(dropNotice, ms);
+  }
+  function dropNotice() {
     if (down) return;
-    stage.dataset.power = "on";
-    if (!still.matches) retrigger($("dark"), "flicker", 1300);
-    const n = roomCases().filter((c) => c.status === "entered").length;
-    paintNotice({ text: `The server restarted. ${n === 0 ? "This room had no cases to remember yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room ${n === 1 ? "is" : "are"} still on the record.`}` });
-    retrigger(shelf, "proud", 6000);
+    back = false;
+    $("notice").hidden = true;
+    paintMini();
+  }
+  function complain(err) {
+    if (!err.unreachable) { back = false; say(err.message, 9000, true); return; }
+    Court.line.tell(err);
+    checkLine();
   }
 
   function reset(id) {
@@ -675,7 +677,7 @@
     show.id = id;
     queue = Promise.resolve();
     $("relief").hidden = true;
-    if (id && $("notice").className === "good") $("notice").hidden = true; // do not cover the new trial
+    if (id && back) dropNotice(); // old news once a new trial opens
     for (const a of Object.values(cast)) if (a.classList) a.classList.remove("speaking", "relieved", "searching");
     for (const i of ["pros", "def", "judge", "brief", "holding", "verdict", "path"]) {
       $(i).replaceChildren();
@@ -725,8 +727,6 @@
     const before = state;
     state = next;
     const t = next.trial;
-    const seen = sessionStorage.getItem(STARTED);
-    const isRestart = Boolean(seen) && seen !== String(next.started_at);
     sessionStorage.setItem(STARTED, String(next.started_at));
     if ((t ? t.id : null) !== show.id || !before) reset(t ? t.id : null);
     if (t) {
@@ -754,8 +754,6 @@
     paintShelf();
     paintTally();
     layout();
-    if (isRestart) lightsBack();
-    else if (!down) stage.dataset.power = "on";
     fresh = false;
   }
 
@@ -763,8 +761,13 @@
   function checkLine() {
     const was = down;
     down = Court.line.silence();
-    if (!down && !was) return;
-    paintNotice();
+    if (down) paintNotice();
+    else if (was) {
+      back = true;
+      say(Court.backText({ cases: visibleCases() }), 14000);
+      retrigger(shelf, "proud", 6000);
+    } else if (back) paintNotice(Court.backText({ cases: visibleCases() }));
+    else return;
     paintMini();
   }
 

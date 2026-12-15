@@ -9,6 +9,8 @@
   let sending = false;
   let refused = null; // { trial, text, until }: a vote the court did not take
   let retrying = false;
+  let wasOff = false;
+  let back = { text: "", until: 0 };
   let mine = null; // { trial, guilty }, only what the server accepted
 
   function read(key) { try { return localStorage.getItem(key); } catch (err) { return null; } }
@@ -61,7 +63,8 @@
     const lost = refused && !ruled && (trial && trial.id === refused.trial || Date.now() < refused.until) ? refused.text : "";
     if (retrying) text = "Your vote was not counted yet. Trying again.";
     else if (lost) text = lost;
-    else if (off) text = `${off.message} Trying again. ${off.seconds} s`;
+    else if (off) text = `${off.message} ${off.seconds} s`;
+    else if (Date.now() < back.until) text = back.text;
     else if (!trial) text = "Keep this open. The next commit shows up here.";
     else if (sending) text = "Sending your vote.";
     else if (open) text = choice === null ? "You've approved worse. How do you vote?" : `You voted ${choice ? "guilty" : "not guilty"}. You can change it until the vote closes.`;
@@ -70,7 +73,8 @@
     else if (trial.phase === "ruling" || trial.phase === "closed") text = "Voting's closed. Look up, the judge has the gavel.";
     else text = "Listen to both sides first. The buttons come after.";
     set("status", text);
-    $("status").className = retrying || lost || off ? "bad" : "";
+    $("status").className = retrying || lost ? "bad" : off || Date.now() < back.until ? "calm" : "";
+    wasOff = Boolean(off);
   }
 
   let asking = null;
@@ -81,6 +85,7 @@
     asked = Date.now();
     Court.line.asking();
     asking = api.state().then((s) => {
+      if (wasOff) back = { text: Court.backText(s), until: Date.now() + 6000 };
       Court.line.heard();
       trial = s.trial;
       if (!trial) { set("label", "Commit Court"); set("subject", "Nobody's on trial"); set("meta", ""); }
