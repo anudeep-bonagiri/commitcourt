@@ -216,8 +216,12 @@ class Guard:
         ident = secrets.token_hex(16)
         cookie = (
             f"{COOKIE}={ident}.{self._sign(f'cookie/{ident}')}; Max-Age={COOKIE_SECONDS}; "
-            "Path=/; HttpOnly; Secure; SameSite=Lax"
+            "Path=/; HttpOnly; SameSite=Lax"
         )
+        # Behind the proxy the browser speaks https. A browser drops a Secure cookie on plain
+        # http, and then every tap would be a new voter.
+        if self.proxy or scope.get("scheme") == "https":
+            cookie += "; Secure"
         return self._name(ident), cookie.encode()
 
     def _name(self, ident: str) -> str:

@@ -184,6 +184,15 @@ def test_device_cookie_is_signed_and_locked_down(monkeypatch):
     assert guard.COOKIE in answer.headers["set-cookie"]  # not believed, so a new one
 
 
+def test_a_phone_on_plain_http_is_still_one_voter(monkeypatch):
+    """Without the proxy there may be no https, and a browser drops a Secure cookie there."""
+    app, room = stub_court(monkeypatch, False, COURT_PRESENTER_KEY=KEY)
+    phone = TestClient(app, base_url="http://192.0.2.1:8100")
+    assert [vote(phone, g).json()["tally"] for g in (True, True, False)] == [1, 1, 1]
+    secure = TestClient(app, base_url="https://court.test").get("/api/state")
+    assert "Secure" in secure.headers["set-cookie"]
+
+
 def test_one_vote_per_device_whatever_voter_id_is_sent(monkeypatch):
     app, room = stub_court(monkeypatch)
     first, second = visitor(app), visitor(app)
