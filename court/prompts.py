@@ -19,7 +19,7 @@ STYLE = (
     "about five short sentences, whole sentences with their small words, contractions, "
     "ordinary verbs, no semicolons. Say Statute and its number once, without the title. Never "
     "recite what the rule forbids: everyone has heard it, so talk about it the way a colleague "
-    "would over lunch. Don't greet anyone and don't sum up. Avoid lists of three, one-word "
+    "would over lunch. The author is always they. Don't greet anyone and don't sum up. Avoid lists of three, one-word "
     "sentences, rhetorical questions, dashes, 'not X but Y', named emotions and morals. Write "
     "it once, quickly; don't count words or polish. "
 )
