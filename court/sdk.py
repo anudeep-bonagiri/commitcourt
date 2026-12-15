@@ -15,7 +15,8 @@ from court.memory import Hit, Link, Node
 
 QUOTE_LIMIT = 280
 EVIDENCE_PARTS = 16  # enough for the longest diff and prompt the docket lets in
-LAW_PARTS = 4  # the passages of the law closest to the evidence, not all of it
+LAW_SEARCH = 20  # rules and procedure share one node set, so look past the procedure
+CLOSEST_RULES = 4  # the rules closest to the evidence, not all of them
 SOURCE_ID = re.compile(r"\[(?=\s*s\s*\d)", re.I)  # the opening bracket of [S9]
 Side = Literal["prosecution", "defense"]
 
@@ -165,6 +166,11 @@ def procedure(query: str, top_k: int, keep: int) -> list[Hit]:
 # --- The steps of a trial ------------------------------------------------------------
 
 
+def _closest_rules(evidence: str) -> list[Hit]:
+    """The rules closest to the evidence, best first. Procedure never takes a rule's place."""
+    return [hit for hit in memory.recall(evidence, [LAW], LAW_SEARCH) if hit.kind == "Statute"][:CLOSEST_RULES]
+
+
 def arraign(sha: str) -> Commit:
     """Enter the commit's diff and checkpoint into memory as evidence."""
     commit = docket.find(sha)
@@ -213,7 +219,7 @@ def charge(commit: Commit) -> Charge:
     if not evidence:
         raise CourtError("The court's memory returned no evidence, so there is nothing to try.")
     by_meaning = "\n".join(hit.text for hit in evidence)
-    rules = [hit for hit in memory.recall(by_meaning, [LAW], LAW_PARTS) if hit.kind == "Statute"]
+    rules = _closest_rules(by_meaning)
     if not rules:
         raise CourtError("The court's memory returned no statute, so there is nothing to charge.")
     sources = Sources([*rules, *evidence])

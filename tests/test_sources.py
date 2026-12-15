@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from court import docket
+from court import docket, sdk
 from court.config import ROOT
 from court.errors import BadRequest, CourtError
 from court.memory import Hit
@@ -187,3 +187,11 @@ def test_the_docket_repo_must_be_a_git_repository(folder, tmp_path, monkeypatch)
     monkeypatch.setenv("COURT_DOCKET_REPO", str(tmp_path / folder))
     with pytest.raises(CourtError, match="not a git repository"):
         docket.commits()
+
+
+def test_procedure_never_takes_the_place_of_a_rule(monkeypatch):
+    """Rules and procedure share one node set. When procedure is closest, rules are still found."""
+    closest = [Hit(f"procedure:{n}", "Procedure", f"Procedure {n}", None, "How the court works.", None) for n in range(6)]
+    rules = [Hit(f"statute:{n}", "Statute", f"Statute {n}", None, "A rule.", None) for n in range(7)]
+    monkeypatch.setattr(sdk.memory, "recall", lambda query, node_sets, top_k=5: [*closest, *rules][:top_k])
+    assert [hit.label for hit in sdk._closest_rules("a skipped test")] == [f"Statute {n}" for n in range(4)]
