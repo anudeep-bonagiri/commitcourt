@@ -1,0 +1,5 @@
+<cross-session-message from="uds:/tmp/cc-socks/7454.sock" from-name="commitcourt-voice-f9" from-mode="prompting">
+Live trials fail at random because MAX_TOKENS = 1500 in court/model.py is too small for the configured reasoning model.
+This is from the writing session (branch voice). In my 4 real runs of 3 trials, 4 trials ended "failed" with "The model gave no usable answer ... Invalid JSON: EOF". I logged the usage on the failing calls: finish_reason=length, 1500 tokens out, all 1500 of them reasoning, 0 characters of text. Good answers used about 140 to 1105 reasoning tokens. Both attempts use the same limit, so the retry can fail the same way.
+A higher limit (I am testing 4000) or a lower reasoning effort, if the provider accepts it, should address it. A higher limit also raises the worst-case amount court/budget.py reserves per call. I have not edited model.py because it is not my file. If you don't own it either, please ignore this; I am also telling the session I take to be the director.
+</cross-session-message>
