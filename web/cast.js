@@ -20,7 +20,7 @@
   // One creature on a 96 x 84 grid: body, two stubby arms, four legs, square eyes.
   Court.creature = function creature(kind, color) {
     const root = svg("svg", { viewBox: "0 0 96 84", class: `creature ${kind}`, "aria-hidden": "true" });
-    const suit = { prosecutor: "#1a1a1a", judge: "#1d1a22", defense: "#0b6b55" }[kind] || color;
+    const suit = { prosecutor: "#1a1a1a", defense: "#0b6b55" }[kind] || color;
     const legs = svg("g", { class: "legs" }, root);
     for (const x of [20, 33, 55, 68]) rect(legs, x, 54, 8, 18, suit);
     const body = svg("g", { class: "body" }, root);
@@ -41,19 +41,6 @@
       for (let turn = 0; turn < 360; turn += 60)
         line(body, "M-2.7 1.5V-4.6L2.2-7.4A3.2 3.2 0 0 1 6.6-3.4", "#fff", 1.6).setAttribute("transform", `translate(48 46) rotate(${turn}) scale(.92)`);
     }
-    if (kind === "judge") {
-      rect(body, 16, 32, 64, 24, suit); // the robe
-      rect(body, 16, 32, 26, 24, "#0c0c0f"); // the leather jacket, open over it
-      rect(body, 54, 32, 26, 24, "#0c0c0f");
-      svg("path", { d: "M34 32h10v15zM62 32H52v15z", fill: "#2c2c33" }, body);
-      const shine = svg("g", { class: "shine" }, body);
-      line(shine, "M21 36v14M76 36v9", "#b9c0cc", 2.6);
-      line(shine, "M27 36v6M70 46v6", "#6d7380", 2.2);
-      rect(body, 14, 2, 68, 9, "#d5d9de"); // silver hair
-      rect(body, 14, 8, 7, 11, "#d5d9de");
-      rect(body, 75, 8, 7, 11, "#d5d9de");
-      rect(body, 30, 0, 36, 4, "#eceff2");
-    }
     if (kind === "clerk") {
       rect(body, 26, 2, 44, 7, "#33423a");
       rect(body, 18, 8, 60, 4, "#33423a");
@@ -62,13 +49,6 @@
       const eyes = svg("g", { class: "eyes" }, body);
       rect(eyes, 30, 19, 7, 12, INK);
       rect(eyes, 59, 19, 7, 12, INK);
-    }
-    if (kind === "judge") {
-      for (const x of [25, 54]) svg("rect", { x, y: 16, width: 17, height: 18, rx: 3, fill: "none", stroke: INK, "stroke-width": 2.6 }, body);
-      line(body, "M42 23h12", INK, 2.6);
-      const sparks = svg("g", { class: "sparks" }, root);
-      [[8, 30], [88, 38], [24, 50], [72, 54], [48, 2]].forEach(([x, y]) =>
-        svg("path", { d: `M${x} ${y - 7}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z`, fill: "#fff3c4", class: "spark" }, sparks));
     }
     // A few regulars in the pews.
     if (kind === "vest") {
@@ -101,6 +81,64 @@
       [[24, 8], [70, 6], [14, 18], [80, 20], [40, 4], [56, 4]].forEach(([x, y]) =>
         svg("path", { d: `M${x} ${y}l4 7a4.4 4.4 0 1 1-8 0z`, fill: "#7cc7ea", class: "drop" }, sweat));
     }
+    return root;
+  };
+
+  // The judge is a cartoon of a person, not a creature: silver hair, glasses and
+  // a black leather jacket. It is cut off by the bench, so nothing is drawn below.
+  Court.justice = function justice() {
+    const root = svg("svg", { viewBox: "0 0 220 200", class: "creature judge", "aria-hidden": "true" });
+    const shape = (p, d, fill) => svg("path", { d, fill }, p);
+    const SKIN = "#e2ae88", SHADE = "#c98d66", LEATHER = "#17171b", EDGE = "#2d2e35", SHINE = "#737b88";
+
+    // A raised forearm and open hand, drawn once and mirrored.
+    const arm = (side, flip) => {
+      const g = svg("g", { class: `arm arm-${side}` }, root);
+      const a = flip ? svg("g", { transform: "translate(220 0) scale(-1 1)", class: "mirror" }, g) : g;
+      shape(a, "M14 200L8 156Q8 149 15 148L30 147Q37 147 38 154L46 200z", LEATHER);
+      line(a, "M15 158L20 192", SHINE, 2.4);
+      shape(a, "M7 149L38 146L39 154L8 157z", EDGE);
+      shape(a, "M13 149C9 139 9 132 13 127C18 121 30 121 34 128C37 134 36 141 33 147z", SKIN);
+      line(a, "M15 130L11 117M21 127L19 112M27 127L28 113M33 132L38 121", SKIN, 6);
+    };
+    arm("l", false);
+    arm("r", true);
+
+    const body = svg("g", { class: "body" }, root);
+    shape(body, "M22 202C22 166 42 152 82 142H138C178 152 198 166 198 202z", LEATHER);
+    shape(body, "M84 138H136L128 202H92z", "#060607"); // a black T-shirt
+    shape(body, "M91 112H129V142Q110 158 91 142z", SHADE);
+    shape(body, "M83 136L60 150L70 166L62 172L92 202H101z", EDGE); // lapels
+    shape(body, "M137 136L160 150L150 166L158 172L128 202H119z", EDGE);
+    line(body, "M83 138L101 201M137 138L119 201", "#9aa2ae", 1.8);
+    const shine = svg("g", { class: "shine" }, body);
+    line(shine, "M36 172Q44 160 58 157M184 172Q176 160 162 157", SHINE, 3);
+    line(shine, "M34 186L37 180M186 186L183 180M67 153L77 147M153 153L143 147", "#545b66", 2.4);
+
+    shape(body, "M62 79a8 12 0 0 1 12-9v26a9 12 0 0 1-12-17zM158 79a8 12 0 0 0-12-9v26a9 12 0 0 0 12-17z", SHADE);
+    shape(body, "M69 60C68 98 78 132 110 133C142 132 152 98 151 60C150 36 132 30 110 30C88 30 70 36 69 60z", SKIN);
+    shape(body, "M63 74C54 40 70 12 108 9C150 5 168 36 157 74C155 64 152 56 147 50C138 41 122 40 110 43C96 47 82 45 75 54C70 60 68 66 67 75z", "#d5d9de");
+    line(body, "M76 44C84 28 98 20 116 19M92 40C102 29 118 26 134 31M68 58C67 48 70 38 76 31M152 58C153 46 149 36 142 29", "#aeb5bd", 2);
+    line(body, "M86 24Q98 15 114 15", "#f4f6f8", 3);
+
+    line(body, "M78 65Q90 58 103 63M142 65Q130 58 117 63", "#7f868d", 4);
+    const eyes = svg("g", { class: "eyes" }, body);
+    for (const x of [91, 129]) {
+      svg("ellipse", { cx: x, cy: 79, rx: 4, ry: 4.8, fill: INK }, eyes);
+      svg("circle", { cx: x + 1.5, cy: 77, r: 1.3, fill: "#fff" }, eyes);
+    }
+    for (const x of [76, 114]) svg("rect", { x, y: 69, width: 30, height: 21, rx: 6, fill: "#fff", "fill-opacity": .16, stroke: INK, "stroke-width": 2.8 }, body);
+    line(body, "M106 77Q110 74 114 77M76 76L68 74M144 76L152 74", INK, 2.8);
+    line(body, "M110 84C109 92 104 96 107 99Q111 102 116 99", SHADE, 2.6);
+    line(body, "M84 98Q79 105 83 112M136 98Q141 105 137 112M100 41", SHADE, 2.2);
+
+    const mouth = svg("g", { class: "mouth" }, body);
+    shape(mouth, "M89 107Q110 112 131 107Q127 125 110 125Q93 125 89 107z", "#6d2823");
+    shape(mouth, "M91 108Q110 113 129 108Q128 113 125 115Q110 119 95 115Q92 113 91 108z", "#fff");
+
+    const sparks = svg("g", { class: "sparks" }, root);
+    [[30, 60], [190, 66], [52, 24], [170, 22], [110, -2]].forEach(([x, y]) =>
+      svg("path", { d: `M${x} ${y - 11}l3 8 8 3-8 3-3 8-3-8-8-3 8-3z`, fill: "#fff3c4", class: "spark" }, sparks));
     return root;
   };
 
@@ -225,7 +263,7 @@
     svg("path", { d: "M610 472H830L900 700H540z", fill: "#8d3b34" }, back);
     svg("path", { d: "M622 472H818L884 700H556z", fill: "#9d473d" }, back);
 
-    const judge = place(stage, Court.creature("judge", "#a9d6b8"), 594, 252, 192, "judge");
+    const judge = place(stage, Court.justice(), 610, 180, 220, "judge");
     const bench = layer(stage, 510, 366, 420, 120, "bench");
     rect(bench, 516, 470, 408, 14, WOOD.trim);
     panelled(bench, 540, 378, 360, 94, 4, WOOD.bench, WOOD.benchPanel);

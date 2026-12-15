@@ -219,6 +219,7 @@ canvas { width: 100%; height: 36rem; max-height: 62vh; background: #241810; bord
 .relieved .arm { transform: translateY(7px); }
 .creature g, .fan { transform-box: fill-box; transform-origin: 50% 50%; }
 .arm-l { transform-origin: 100% 50%; } .arm-r { transform-origin: 0 50%; }
+.judge .arm { transform-origin: 50% 100%; } .judge .mirror { transform-box: view-box; transform-origin: 0 0; } .mouth { transform-origin: 50% 0; }
 .card::before { content: ""; position: absolute; inset: -8px; border-radius: 12px; background: #9dff57; opacity: .35; }
 .card svg { position: relative; }
 
@@ -229,6 +230,9 @@ canvas { width: 100%; height: 36rem; max-height: 62vh; background: #241810; bord
   .speaking { animation: talk .5s ease-in-out infinite; }
   .speaking .arm-r { animation: wave .5s ease-in-out infinite alternate; }
   .speaking .arm-l { animation: wave .62s ease-in-out infinite alternate-reverse; }
+  .judge.speaking .arm-r { animation-name: gesture; }
+  .judge.speaking .arm-l { animation-name: gesture; }
+  .speaking .mouth { animation: say .24s ease-in-out infinite alternate; }
   .searching .eyes { animation: look 1.6s ease-in-out infinite; }
   .fan { animation: spin 1.1s linear infinite; }
   .card::before { animation: glow 2.4s ease-in-out infinite alternate; }
@@ -259,6 +263,8 @@ canvas { width: 100%; height: 36rem; max-height: 62vh; background: #241810; bord
 @keyframes blink { 0%, 95%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 @keyframes talk { 50% { transform: translateY(-9px) rotate(1.5deg); } }
 @keyframes wave { from { transform: rotate(-32deg); } to { transform: rotate(26deg); } }
+@keyframes gesture { from { transform: rotate(-7deg); } to { transform: rotate(8deg); } }
+@keyframes say { from { transform: scaleY(.35); } to { transform: scaleY(1.05); } }
 @keyframes look { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(6px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes glow { from { opacity: .18; } to { opacity: .5; } }
