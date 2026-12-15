@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b658wg4n9</task-id>
+<tool-use-id>toolu_01Kfgxo98Qy1q1xbxa87MYm1</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commit-court-courtroom-ui/93fa8cb7-0f55-467f-aaca-b5f0eb6fea7d/tasks/b658wg4n9.output</output-file>
+<status>completed</status>
+<summary>Background command "Check what the interrupted step finished and look for QR tools" completed (exit code 0)</summary>
+</task-notification>
