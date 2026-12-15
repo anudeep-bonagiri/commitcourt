@@ -1,0 +1,36 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XXSPB0ZGST8SGSVCP04S96",
+  "strategy": "manual-commit",
+  "branch": "anudeep/backend",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "CLAUDE.md",
+    "README.md",
+    "data/checkpoint_01M9XX81DC00DHPSRD626BM9GR.md",
+    "judge.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 18,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 8,
+      "credentialed_uri": 0,
+      "entropy": 10,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
