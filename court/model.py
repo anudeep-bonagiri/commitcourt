@@ -7,6 +7,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from court import budget
 from court.config import configure
 from court.errors import ModelUnavailable
 
@@ -22,7 +23,7 @@ def _complete(messages: list[dict[str, str]]) -> str:
 
     litellm.suppress_debug_info = True
     try:
-        answer = litellm.completion(
+        answer = budget.completion(
             model=os.environ.get("LLM_MODEL", ""),
             api_base=os.environ.get("LLM_ENDPOINT") or None,
             api_key=os.environ.get("LLM_API_KEY") or None,
@@ -34,6 +35,8 @@ def _complete(messages: list[dict[str, str]]) -> str:
             num_retries=1,
             drop_params=True,
         )
+    except ModelUnavailable:
+        raise  # out of money, or the price is unknown
     except Exception as error:
         # The provider's message may quote the request, so only known causes are passed on.
         if "not enough balance" in str(error).lower():
