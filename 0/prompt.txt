@@ -1,0 +1,17 @@
+<task-notification>
+<task-id>behf9hdp3</task-id>
+<tool-use-id>toolu_01WyRqdMj1oteUHmRkgSo6ha</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commitcourt-security/a1c62758-dab5-4633-9ac3-8504780f4eb6/tasks/behf9hdp3.output</output-file>
+<status>completed</status>
+<summary>Background command "Restart the full test suite with the right settings file" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bmr424h99</task-id>
+<tool-use-id>toolu_01BuHAsJvfcyTZzLnaQSxSme</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-anudeepbonagiri-dev-hackathons-commitcourt-security/a1c62758-dab5-4633-9ac3-8504780f4eb6/tasks/bmr424h99.output</output-file>
+<status>completed</status>
+<summary>Background command "Build one patch of the fixes and run the full suite on it" completed (exit code 0)</summary>
+</task-notification>
