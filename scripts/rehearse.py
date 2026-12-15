@@ -168,7 +168,13 @@ def run(demo: Rehearsal) -> None:
     demo.must("the room's verdict is guilty and entered",
               (first.get("verdict"), first.get("status")) == ("GUILTY", "entered"),
               demo.times["close_to_entered"], brief(trial))  # fmt: skip
-    print(f"      the room's case: {first['name']}")
+    print(f"      the room's case: {first['name']}, status: {first['status']}")
+    began, register = time.monotonic(), demo.folder / "store" / "register.json"
+    while (pending := json.loads(register.read_text())["pending"]) and time.monotonic() - began < 60:
+        time.sleep(POLL_SECONDS)
+    demo.must("the register is empty before the kill, so Cognee alone carries the case",
+              not pending, time.monotonic() - began, list(pending))  # fmt: skip
+    print(f"      verdicts still waiting in the register: {len(pending)}")
 
     began = time.monotonic()
     demo.kill()

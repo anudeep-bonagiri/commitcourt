@@ -5,6 +5,8 @@
 #   scripts/go_live.sh local            the same without the tunnel
 #   scripts/go_live.sh restart-server   kill -9 the server and start it on the same store
 #
+# When the server is not running, the first two begin with a clean store and the sample data.
+# The old store is kept as .live/store-before-<time>. Use restart-server to keep the memory.
 # Running it again keeps what already runs. scripts/stop_live.sh stops it.
 # Everything it writes is in .live/ (git-ignored), or in COURT_LIVE_DIR.
 # Also read: COURT_PORT, COURT_PYTHON, COURT_ENV_FILE, COURT_DOCKET_REPO, COURT_ACTIONS, COURT_REPO.
@@ -77,12 +79,16 @@ wait_for_server() {
 }
 
 if [ "$mode" = restart-server ]; then
-  pid=$(server_pid) || fail "the server is not running. Use scripts/go_live.sh"
+  [ -f "$COURT_STORE/.loaded" ] || fail "there is no loaded store to restart on. Use scripts/go_live.sh"
   ensure_secrets
   SECONDS=0
-  kill -9 "$pid"
-  wait_gone "$pid" 10 || fail "the server did not die."
-  say "Killed the server (process $pid) with -9."
+  if pid=$(server_pid); then
+    kill -9 "$pid"
+    wait_gone "$pid" 10 || fail "the server did not die."
+    say "Killed the server (process $pid) with -9."
+  else
+    say "The server was not running."
+  fi
   start_server
   wait_for_server
   say "The server is back (process $(server_pid)) after $SECONDS seconds, on the same store."
@@ -95,13 +101,20 @@ say "Secrets are in $secrets (not shown)."
 if pid=$(server_pid); then
   say "The server already runs (process $pid)."
 else
-  # Loading again would bring back a sample case that was expunged, so it is done once.
-  if [ ! -f "$COURT_STORE/.loaded" ]; then
-    say "The store is empty. Loading the statutes and the sample cases."
-    (cd "$root" && "$python" scripts/demo_cli.py load 2>>"$live/server.log") ||
-      fail "loading failed. See $live/server.log"
-    touch "$COURT_STORE/.loaded"
+  # A case left over from a rehearsal would skip the first vote on stage.
+  old=""
+  if [ -d "$COURT_STORE" ]; then
+    old=$COURT_STORE-before-$(date +%Y%m%d-%H%M%S)
+    mv "$COURT_STORE" "$old"
+    say "The old store is kept as $old"
   fi
+  mkdir -p "$COURT_STORE"
+  # The ledger moves on with the court, or every start would allow the whole budget again.
+  if [ -f "$old/budget.sqlite3" ]; then cp -p "$old/budget.sqlite3" "$COURT_STORE/"; fi
+  say "Loading the statutes and the sample cases into a clean store."
+  (cd "$root" && "$python" scripts/demo_cli.py load 2>>"$live/server.log") ||
+    fail "loading failed. See $live/server.log"
+  touch "$COURT_STORE/.loaded"
   start_server
 fi
 wait_for_server
