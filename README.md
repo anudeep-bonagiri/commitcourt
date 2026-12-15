@@ -83,6 +83,8 @@ Stop the server before `make load`. The store allows one process at a time.
 
 To look at the screen without a server or a model, see `web/README.md`. The API is in `docs/api-contract.md`.
 
+A coding agent can ask the court before it commits: [docs/MCP.md](docs/MCP.md) shows how to add the MCP server.
+
 ## Who can do what
 
 The server listens only on your own computer unless you change `COURT_HOST`. Before you open it to anyone else, set `COURT_PRESENTER_KEY`.
@@ -129,8 +131,8 @@ That is one run, not an average. More runs are in [docs/measurements.md](docs/me
 ## What it does not do
 
 - It does not block a merge or comment on a pull request. A person picks the commit to try.
-- It does not open a GitHub issue after a guilty verdict. The code and its tests are in `court/actions.py`, but trials do not call it yet.
-- It has no MCP server.
+- It opens a GitHub issue after a guilty verdict only when `COURT_ACTIONS=1` and `COURT_REPO` are set. By default it opens none.
+- The MCP server only reads. An agent can look up rules and cases, but it cannot enter one.
 - It holds one trial at a time. A restart during a trial ends that trial and its votes. Once the screen says a ruling is entered, it is kept.
 - It reads the first 5,000 characters of a commit's change and the first 1,500 of its prompt. A large commit is judged on part of itself.
 - An appeal stops the judge from following a case because of the link it adds to the graph. The lower weight from `improve` is stored, but our recall does not sort by it yet.
