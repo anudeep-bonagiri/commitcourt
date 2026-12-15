@@ -55,29 +55,34 @@
     route.forEach((n) => lit.add(n.id));
     const radius = (n) => (lit.has(n.id) ? 13 : n.kind === "other" ? 5 : 8) * u;
 
+    // A ruling's route is pinned across the middle, in the order it was followed.
+    route.forEach((n, i) => {
+      n.pin = true;
+      n.x = route.length > 1 ? W * (0.17 + (0.66 * i) / (route.length - 1)) : W / 2;
+      n.y = H * 0.48;
+    });
+    const L = Math.min(190 * u, 0.8 * Math.sqrt((W * H) / Math.max(nodes.length, 1)));
     function tick(k) {
+      for (const n of nodes) { n.vx = (W / 2 - n.x) * 0.02; n.vy = (H / 2 - n.y) * 0.03; }
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const a = nodes[i], b = nodes[j];
           const dx = b.x - a.x || 0.1, dy = b.y - a.y || 0.1;
-          const d2 = Math.max(dx * dx + dy * dy, 60);
-          const strength = (lit.has(a.id) && lit.has(b.id) ? 9000 : 2600) * u * u * k;
-          const f = strength / d2 / Math.sqrt(d2);
+          const f = (L * L) / Math.max(dx * dx + dy * dy, 25);
           a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
         }
       }
       for (const e of edges) {
         const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const rest = (lit.has(e.s.id) && lit.has(e.t.id) ? 210 : 80) * u;
-        const f = ((d - rest) / d) * 0.05 * k;
+        const f = Math.hypot(dx, dy) / L;
         e.s.vx += dx * f; e.s.vy += dy * f; e.t.vx -= dx * f; e.t.vy -= dy * f;
       }
       for (const n of nodes) {
-        n.vx = (n.vx + (W / 2 - n.x) * 0.006 * k) * 0.8;
-        n.vy = (n.vy + (H / 2 - n.y) * 0.011 * k) * 0.8;
-        n.x = Math.min(W - 90 * u, Math.max(90 * u, n.x + n.vx));
-        n.y = Math.min(H - 34 * u, Math.max(24 * u, n.y + n.vy));
+        if (n.pin) continue;
+        const v = Math.hypot(n.vx, n.vy) || 1;
+        const step = Math.min(v, W * 0.06 * k) / v;
+        n.x = Math.min(W - 110 * u, Math.max(110 * u, n.x + n.vx * step));
+        n.y = Math.min(H - 40 * u, Math.max(24 * u, n.y + n.vy * step));
       }
     }
     const rounds = nodes.length > 250 ? 90 : 320;
@@ -122,14 +127,20 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      const few = nodes.length <= 24;
+      // Cited labels first; any other label is drawn only where there is room.
+      const boxes = [];
+      const label = (text, x, y, size, color, must) => {
+        const w = text.length * size * 0.3 * u, h = size * 0.7 * u;
+        if (!must && boxes.some((b) => Math.abs(b.x - x) < b.w + w && Math.abs(b.y - y) < b.h + h)) return;
+        boxes.push({ x, y, w, h });
+        write(text, x, y, size, color);
+      };
+      const named = [...nodes].sort((a, b) => b.deg - a.deg);
+      for (const n of named) if (lit.has(n.id) || n === hover) label(cut(n.label, 40), n.x, n.y + radius(n) + 24 * u, 19, "#fff4dc", true);
       for (const e of edges) {
-        if (e.label && lit.has(e.s.id) && lit.has(e.t.id)) write(e.label, (e.s.x + e.t.x) / 2, (e.s.y + e.t.y) / 2, 15, "#ffd97a");
+        if (e.label && lit.has(e.s.id) && lit.has(e.t.id)) label(e.label, (e.s.x + e.t.x) / 2, (e.s.y + e.t.y) / 2 - 9 * u, 16, "#ffd97a", false);
       }
-      for (const n of nodes) {
-        if (lit.has(n.id) || n === hover) write(cut(n.label, 46), n.x, n.y + radius(n) + 24 * u, 19, "#fff4dc");
-        else if (few || n.deg > 4) write(cut(n.label, 26), n.x, n.y + radius(n) + 16 * u, 13, "#cdb699");
-      }
+      for (const n of named) if (!lit.has(n.id) && n !== hover) label(cut(n.label, 26), n.x, n.y + radius(n) + 16 * u, 14, "#cdb699", false);
       if (route.length > 1 && !still) {
         const t = (now / 900) % (route.length - 1);
         const a = route[Math.floor(t)], b = route[Math.floor(t) + 1], p = t % 1;

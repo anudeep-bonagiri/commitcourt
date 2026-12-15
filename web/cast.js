@@ -216,7 +216,7 @@
     svg("path", { d: "M610 472H830L900 700H540z", fill: "#8d3b34" }, back);
     svg("path", { d: "M622 472H818L884 700H556z", fill: "#9d473d" }, back);
 
-    const judge = place(stage, Court.creature("judge", "#a9d6b8"), 624, 252, 192, "judge");
+    const judge = place(stage, Court.creature("judge", "#a9d6b8"), 594, 252, 192, "judge");
     const bench = layer(stage, 510, 366, 420, 120, "bench");
     rect(bench, 516, 470, 408, 14, WOOD.trim);
     panelled(bench, 540, 378, 360, 94, 4, WOOD.bench, WOOD.benchPanel);
@@ -233,7 +233,7 @@
       line(fan, `M${c - 8} 26H${c + 8}M${c} 18V34`, "#9aa4ad", 3);
     }
     rect(cardArt, 16, 40, 40, 5, "#e3b34c");
-    const card = place(stage, cardArt, 812, 322, 80, "card");
+    const card = place(stage, cardArt, 777, 324, 74, "card");
 
     [["#8e9aa6", 4], ["#b98ad0", 76], ["#7fae5b", 148], ["#d58a4e", 220], ["#5fa8a0", -70], ["#ead9b8", -145]].forEach(([c, x]) =>
       place(stage, Court.creature("juror", c), x, 470, 66, "juror"));
@@ -292,7 +292,9 @@
       if (r > 0) rect(pew, 690, top, 70, 240, "#8d3b34");
     }
     // A fixed scatter, so votes pop up all over the room rather than left to right.
-    const order = seats.map((s, i) => [(i * 29) % 97, s]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+    // Seats behind the tally come last, so no paddle hides while others are free.
+    const hidden = (s) => parseFloat(s.style.left) > 330 && parseFloat(s.style.left) < 1050 && parseFloat(s.style.top) < 790;
+    const order = seats.map((s, i) => [((i * 29) % 97) + (hidden(s) ? 100 : 0), s]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 
     // Stands one creature per reported vote and sits them down if a vote moves.
     function setVotes(guilty, notGuilty) {

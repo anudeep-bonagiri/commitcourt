@@ -491,7 +491,7 @@
     stage.dataset.power = "on";
     if (!still.matches) retrigger($("dark"), "flicker", 1300);
     const n = roomCases().filter((c) => c.status === "entered").length;
-    paintNotice({ text: `The server restarted. ${n === 0 ? "This room has no cases on the record yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room still on the record.`}` });
+    paintNotice({ text: `The server restarted. ${n === 0 ? "This room has no cases on the record yet." : `${n} ${n === 1 ? "case" : "cases"} decided by this room ${n === 1 ? "is" : "are"} still on the record.`}` });
     retrigger(shelf, "proud", 6000);
   }
 
@@ -874,7 +874,8 @@
     }
     layout();
     await poll();
-    if (!state || !state.trial) intro();
+    // No story over an outage or a running trial.
+    if (state && !down && !state.trial) intro();
   }
   start();
 })();
