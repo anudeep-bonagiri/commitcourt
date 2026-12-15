@@ -1,4 +1,10 @@
-cognee==1.6.13
+cognee[fastembed]==1.6.13
 fastapi==0.168.1
 uvicorn==0.57.0
 mcp==1.30.0
+litellm==1.113.5
+pydantic==2.14.4
+python-dotenv==1.2.4
+rdflib==7.1.4
+pytest==9.2.0
+httpx==0.29.0
