@@ -20,20 +20,21 @@ Three runs of `scripts/rehearse.py` on December 15, 2026, one after the other on
 
 To measure again: `make rehearse`. It calls the real model.
 
-## One run through the public site
+## Two runs through the public site
 
-One full demo at https://commit-court.vercel.app on December 15, 2026 at 3:43 PM, with the real hosted model. The page was on Vercel. The court and its memory ran on a Mac mini, so every request went through the internet.
+Two full demos at https://commit-court.vercel.app on December 15, 2026, at 3:43 and 3:45 PM, with the real hosted model. The page was on Vercel. The court and its memory ran on a Mac mini, so every request went through the internet.
 
-| Step | Seconds |
-|---|---|
-| From arraignment to the open vote | 10.9 |
-| From closing the vote to the ruling | 6.1 |
-| Restart, from `kill -9` until the server is back with the case on record | 5.1 |
-| Second commit, from arraignment to the ruling by precedent | 7.6 |
+| Seconds | Run 1, 3:43 | Run 2, 3:45 |
+|---|---|---|
+| From arraignment to the open vote | 10.9 | 16.4 |
+| From closing the vote to the ruling | 6.1 | 5.2 |
+| Restart, from `kill -9` until the server is back with the case on record | 5.1 | 5.3 |
+| Second commit, from arraignment to the ruling by precedent | 7.6 | 5.8 |
 
-- Five votes were counted: 4 guilty, 1 not guilty.
-- The second commit was found guilty without a vote, citing People v. checkpoint JF9R, the case the room had just decided.
-- This is one run, so it says nothing about the usual time. It ran on another machine than the three above, so the numbers are not a before and after.
+- In both runs five votes were counted, cast by the script: 4 guilty, 1 not guilty.
+- In both runs the second commit was found guilty without a vote, citing People v. checkpoint JF9R, the case the room had just decided.
+- In run 2 both guilty verdicts opened a GitHub issue in this repo.
+- These runs used another machine than the three above, so the two tables are not a before and after.
 
 ## An earlier run
 
