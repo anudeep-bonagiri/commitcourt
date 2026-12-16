@@ -160,7 +160,7 @@
       for (const n of nodes) n[a] -= middle;
     }
 
-    const CAMERA = W * 1.5, PITCH = 0.2, FRONT = W * 0.16;
+    const CAMERA = W * (route.length ? 1.5 : 1.15), PITCH = 0.2, FRONT = W * 0.16;
     const spacing = route.length > 1 ? (W * 0.66) / (route.length - 1) : W * 0.5;
     const big = Math.min(1, spacing / (330 * u));
     route.forEach((n, i) => {
@@ -171,7 +171,7 @@
     const art = { cyan: glow(CYAN), gold: glow(GOLD) };
     for (const k in KIND) art[k] = glow(KIND[k].color);
 
-    let yaw = route.length ? 0 : 0.35, pitch = PITCH, zoom = 1, spin = 0, drag = null, touched = false;
+    let yaw = route.length ? 0 : 0.6, pitch = route.length ? PITCH : -0.42, zoom = 1, spin = 0, drag = null, touched = false;
     let hover = null, picked = null, pointer = null, began = null, lift = 0, turned = 0;
     let cy = 1, sy = 0, cp = 1, sp = 0;
 
@@ -350,6 +350,75 @@
       ctx.restore();
     }
 
+    // The whole map is a room seen from above: a floor, two far walls, and a line from
+    // every item down to the floor, so that height and depth can be read.
+    const most = (a, least) => Math.max(least, ...nodes.map((n) => Math.abs(n[a]))) + 34 * u;
+    const ROOM = { x: most("x", W * 0.2), y: most("y", H * 0.2), z: most("z", W * 0.2) };
+    function fit() {
+      let over = 0;
+      for (let i = 0; i < 24; i++) {
+        cy = Math.cos(i * 0.262); sy = Math.sin(i * 0.262); cp = Math.cos(pitch); sp = Math.sin(pitch);
+        for (const n of nodes) {
+          const at = place(n);
+          over = Math.max(over, (Math.abs(at.x - W / 2) + 44 * u) / (W / 2), (Math.abs(at.y - H / 2) + 46 * u) / (H / 2));
+        }
+      }
+      return Math.min(1.1, 1 / over);
+    }
+    if (!route.length) zoom = fit();
+
+    function line3(a, b, color, alpha, wide) {
+      const p = place(a), q = place(b);
+      ctx.globalAlpha = alpha * (0.35 + 0.65 * (p.near + q.near) / 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide * u;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+    }
+    function room() {
+      const { x: X, y: Y, z: Z } = ROOM, CELLS = 8;
+      // The two walls that are further away than their opposites.
+      const farX = place({ x: X, y: 0, z: 0 }).k < place({ x: -X, y: 0, z: 0 }).k ? X : -X;
+      const farZ = place({ x: 0, y: 0, z: Z }).k < place({ x: 0, y: 0, z: -Z }).k ? Z : -Z;
+      const corners = [[-X, -Z], [X, -Z], [X, Z], [-X, Z]].map(([x, z]) => place({ x, y: Y, z }));
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      corners.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)));
+      ctx.closePath();
+      ctx.fillStyle = "#0a1433";
+      ctx.fill();
+      for (let i = 0; i <= CELLS; i++) {
+        const x = -X + (2 * X * i) / CELLS, z = -Z + (2 * Z * i) / CELLS, edge = i === 0 || i === CELLS;
+        line3({ x, y: Y, z: -Z }, { x, y: Y, z: Z }, "#4f63b8", edge ? 1 : 0.5, edge ? 1.6 : 1);
+        line3({ x: -X, y: Y, z }, { x: X, y: Y, z }, "#4f63b8", edge ? 1 : 0.5, edge ? 1.6 : 1);
+        line3({ x, y: Y, z: farZ }, { x, y: -Y, z: farZ }, "#34437f", 0.42, 1);
+        line3({ x: farX, y: Y, z }, { x: farX, y: -Y, z }, "#34437f", 0.42, 1);
+      }
+      for (let i = 1; i <= 4; i++) {
+        const y = Y - (2 * Y * i) / 4;
+        line3({ x: -X, y, z: farZ }, { x: X, y, z: farZ }, "#34437f", 0.42, 1);
+        line3({ x: farX, y, z: -Z }, { x: farX, y, z: Z }, "#34437f", 0.42, 1);
+      }
+      const squash = Math.max(0.12, Math.abs(sp));
+      for (const n of nodes) {
+        const foot = place({ x: n.x, y: Y, z: n.z }), color = KIND[n.kind].color;
+        ctx.globalAlpha = 0.3 + 0.5 * n.near;
+        ctx.strokeStyle = ctx.fillStyle = color;
+        ctx.lineWidth = 1.3 * u;
+        ctx.beginPath();
+        ctx.moveTo(n.sx, n.sy);
+        ctx.lineTo(foot.x, foot.y);
+        ctx.stroke();
+        ctx.globalAlpha *= 0.55;
+        ctx.beginPath();
+        ctx.ellipse(foot.x, foot.y, 11 * u * foot.k, 11 * u * foot.k * squash, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     function axes() {
       const X = W * 0.34, Y = H * 0.41, Z = W * 0.2, from = { x: -X, y: Y, z: -Z }, a = place(from);
       ctx.strokeStyle = ctx.fillStyle = "#5c6480";
@@ -408,7 +477,8 @@
       ctx.lineCap = "butt";
       ctx.fillStyle = SPACE;
       ctx.fillRect(0, 0, W, H);
-      axes();
+      if (route.length) axes();
+      else room();
 
       const focus = hover && hover.id ? hover : picked;
       const dim = 1 - lift * 0.84;
@@ -465,7 +535,7 @@
       if (!drag) {
         yaw += spin * dt;
         spin *= 0.94;
-        if (!route.length && !hover && !picked) yaw += 0.00012 * dt;
+        if (!route.length && !hover && !picked) yaw += 0.0002 * dt;
       }
       paint(now);
       raf = requestAnimationFrame(loop);
