@@ -29,6 +29,13 @@ FIXED = {
     ),
     "CACHING": "true",
 }
+# Unless the operator chose an embedding service, meaning is worked out on this computer.
+# Without this, a process with no settings waits for a paid service it has no key for.
+LOCAL_EMBEDDINGS = {
+    "EMBEDDING_PROVIDER": "fastembed",
+    "EMBEDDING_MODEL": "sentence-transformers/all-MiniLM-L6-v2",
+    "EMBEDDING_DIMENSIONS": "384",
+}
 _configured = False
 
 
@@ -54,6 +61,8 @@ def configure() -> None:
         load_dotenv(path)
         os.environ["COGNEE_ENV_FILE"] = str(path)
     os.environ.update(FIXED)
+    if not os.environ.get("EMBEDDING_PROVIDER"):
+        os.environ.update(LOCAL_EMBEDDINGS)
     os.environ.setdefault("LOG_LEVEL", "ERROR")
     for name, folder in {
         "DATA_ROOT_DIRECTORY": "data",
