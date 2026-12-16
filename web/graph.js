@@ -171,9 +171,9 @@
     const art = { cyan: glow(CYAN), gold: glow(GOLD) };
     for (const k in KIND) art[k] = glow(KIND[k].color);
 
-    let yaw = route.length ? 0 : 0.6, pitch = route.length ? PITCH : -0.42, zoom = 1, spin = 0, drag = null, touched = false;
+    let yaw = route.length ? 0 : 0.7 + Math.PI, pitch = route.length ? PITCH : -0.42, zoom = 1, spin = 0, drag = null, touched = false;
     let hover = null, picked = null, pointer = null, began = null, lift = 0, turned = 0;
-    let cy = 1, sy = 0, cp = 1, sp = 0;
+    let cy = 1, sy = 0, cp = 1, sp = 0, sway = 0;
 
     function place(p) {
       const x = p.x * cy + p.z * sy, z0 = p.z * cy - p.x * sy;
@@ -363,7 +363,7 @@
           over = Math.max(over, (Math.abs(at.x - W / 2) + 44 * u) / (W / 2), (Math.abs(at.y - H / 2) + 46 * u) / (H / 2));
         }
       }
-      return Math.min(1.1, 1 / over);
+      return Math.min(1.1, 0.94 / over);
     }
     if (!route.length) zoom = fit();
 
@@ -377,6 +377,7 @@
       ctx.lineTo(q.x, q.y);
       ctx.stroke();
     }
+    let letters = [];
     function room() {
       const { x: X, y: Y, z: Z } = ROOM, CELLS = 8;
       // The two walls that are further away than their opposites.
@@ -400,6 +401,27 @@
         const y = Y - (2 * Y * i) / 4;
         line3({ x: -X, y, z: farZ }, { x: X, y, z: farZ }, "#34437f", 0.42, 1);
         line3({ x: farX, y, z: -Z }, { x: farX, y, z: Z }, "#34437f", 0.42, 1);
+      }
+      // The three axes, named. They start from one fixed corner, so they turn with the map.
+      letters = [];
+      const from = { x: -X, y: Y, z: -Z }, a = place(from);
+      for (const [name, tip] of [["x", { x: X * 0.05, y: Y, z: -Z }], ["y", { x: -X, y: -Y * 1.08, z: -Z }], ["z", { x: -X, y: Y, z: Z * 0.45 }]]) {
+        const b = place(tip), d = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d, h = 15 * u;
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = ctx.fillStyle = "#ffffff";
+        ctx.lineWidth = 3 * u;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(b.x + ux * h, b.y + uy * h);
+        ctx.lineTo(b.x - uy * h * 0.5, b.y + ux * h * 0.5);
+        ctx.lineTo(b.x + uy * h * 0.5, b.y - ux * h * 0.5);
+        ctx.fill();
+        const x = b.x + ux * h * 2.3, y = b.y + uy * h * 2.3;
+        taken.push(box(x, y, 30 * u, 30 * u));
+        letters.push([name, x, y]);
       }
       const squash = Math.max(0.12, Math.abs(sp));
       for (const n of nodes) {
@@ -524,6 +546,13 @@
       if (touched && route.length) return; // a turned path needs the room for its names
       ctx.fillStyle = "rgba(5,11,28,.8)";
       ctx.fillRect(0, H - 28 * u, W, 28 * u);
+      for (const [name, x, y] of letters) {
+        ctx.beginPath();
+        ctx.arc(x, y, 17 * u, 0, 7);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        say(name, x, y - 1.5 * u, 24, 800, SPACE);
+      }
       say(touched ? hint : `${hint} Drag to turn, scroll to zoom.`, W / 2, H - 14 * u, 14, 500, "#9aa6d0");
     }
 
@@ -535,7 +564,7 @@
       if (!drag) {
         yaw += spin * dt;
         spin *= 0.94;
-        if (!route.length && !hover && !picked) yaw += 0.0002 * dt;
+        if (!route.length && !hover && !picked) { sway += dt; yaw += Math.cos(sway * 0.0005) * 0.0002 * dt; } // gently to and fro, so the axes stay in view
       }
       paint(now);
       raf = requestAnimationFrame(loop);
