@@ -50,6 +50,7 @@
     429: "Too many requests. Wait a moment and try again.",
     503: "The court is not ready yet. Try again in a moment.",
   };
+  const PROXY_OFFLINE = "The court is offline."; // the words of deploy/vercel/api
   // FastAPI sends a string for its own errors and a list for validation errors.
   function detailOf(body, status) {
     const d = body && body.detail;
@@ -103,6 +104,9 @@
         err.badKey = true;
         throw err;
       }
+      // On the public site the proxy answers for a court that is switched off.
+      if (res.status === 502 || res.status === 504 || (res.status === 503 && data && data.detail === PROXY_OFFLINE))
+        throw Object.assign(new ApiError(Court.OFF, true), { status: res.status });
       if (!res.ok) throw Object.assign(new ApiError(detailOf(data, res.status)), { status: res.status });
       return data;
     } catch (err) {

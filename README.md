@@ -62,7 +62,7 @@ Everything is in one Cognee dataset, `court`, stored on disk. There are two samp
 
 ![The memory map: each item sits near others with a similar meaning, and the path the judge followed is lit](docs/images/memory-map.jpg)
 
-The map places every remembered item by its meaning. Solid links are facts in the graph, and only those can convict. The fainter lines join items that are close in meaning and show what is related.
+The map places every remembered item by its meaning. Solid lines are facts in the graph, and only those can convict. Dotted lines join items that are close in meaning and show what is related.
 
 Some details, for people who know Cognee:
 
