@@ -28,6 +28,8 @@ Those are our three recorded rehearsals. Every run is in [docs/measurements.md](
 | What to check | Where |
 |---|---|
 | Try it | https://commit-court.vercel.app, and `/vote.html` on a phone |
+| Watch it, 1:50 | https://commit-court.vercel.app/demo.mp4 |
+| Read the slides | [docs/Commit-Court-deck.pdf](docs/Commit-Court-deck.pdf) |
 | Decision checkpoint on Entire | `01M9XX81DC00DHPSRD626BM9GR`, explained under [Built with Entire](#built-with-entire) |
 | Two sources in memory | `data/court_rules.md` and `data/case_law.md` |
 | Memory is recalled live, and the app stops without it | `court/memory.py`, `tests/test_cognee_off.py` |
@@ -75,11 +77,14 @@ To see it fail without memory, start the server with `COURT_RECALL=off` and arra
 
 ## Built with Entire
 
-We built the court with Claude Code, in sessions tracked by Entire. One decision shows how. Its checkpoint is `01M9XX81DC00DHPSRD626BM9GR`, and this opens it:
+We built the court with Claude Code, in sessions tracked by Entire. One decision shows how. Its checkpoint is `01M9XX81DC00DHPSRD626BM9GR`. From a clone of this repo, this opens it:
 
 ```
+git fetch origin 'refs/entire/checkpoints/*:refs/entire/checkpoints/*'
 entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
 ```
+
+Before uploading the checkpoints we took one person's email address out of 11 of them, this one included. Nothing else was changed.
 
 The plan was to let a language model read each verdict and work out which rule it belonged to. The model account had no balance, so the agent tried a small script that stored a rule, a case and the link between them in Cognee without a model. It worked, and it gave us exact links instead of guesses. So the court now writes that link itself (commit `706de66`), because the judge convicts on it.
 

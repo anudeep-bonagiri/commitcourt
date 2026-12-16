@@ -23,7 +23,8 @@ Anudeep Bonagiri and Shrithik (GitHub: shrithik2007)
 - Live: https://commit-court.vercel.app
 - Code: https://github.com/anudeep-bonagiri/commitcourt
 - Decision checkpoint: `01M9XX81DC00DHPSRD626BM9GR`
-- **VIDEO LINK GOES HERE, or delete this line**
+- Video, 1:50: https://commit-court.vercel.app/demo.mp4
+- Slides: `docs/Commit-Court-deck.pdf`
 
 ## Summary
 
@@ -82,6 +83,7 @@ Without recall there is no trial. The court stops because it has no evidence and
 `01M9XX81DC00DHPSRD626BM9GR`
 
 ```
+git fetch origin 'refs/entire/checkpoints/*:refs/entire/checkpoints/*'
 entire checkpoint explain --checkpoint 01M9XX81DC00DHPSRD626BM9GR --full
 ```
 
