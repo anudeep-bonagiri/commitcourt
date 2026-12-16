@@ -173,7 +173,7 @@
   };
 
   const WOOD = {
-    wall: "#a6713f", panel: "#95622f", panelEdge: "#7c4f25", pilaster: "#ba8450", trim: "#6a421f",
+    wall: "#a6713f", panel: "#9d6935", panelEdge: "#8f5d2d", pilaster: "#ad7844", trim: "#6a421f",
     bench: "#7a4b24", benchTop: "#96602f", benchPanel: "#69401d", floor: "#cfa671", board: "#bd9460",
     rail: "#83522a", pew: "#3c2413", pewTop: "#553519", brass: "#e3b34c",
   };
@@ -362,7 +362,7 @@
     const defense = place(stage, Court.creature("defense", "#17a583"), 914, 494, 138, "counsel defense");
 
     const rail = layer(stage, X, 626, W, 56, "rail");
-    for (let x = X; x < X + W; x += 26) if (x < 636 || x > 792) rect(rail, x, 634, 8, 46, WOOD.rail, 4);
+    for (let x = X; x < X + W; x += 78) if (x < 620 || x > 800) rect(rail, x, 634, 8, 46, WOOD.rail, 4);
     board(rail, X, 628, 480 + 640, 11);
     board(rail, 800, 628, 1120, 11);
     for (const x of [632, 796]) rect(rail, x, 624, 12, 58, WOOD.trim, 6);

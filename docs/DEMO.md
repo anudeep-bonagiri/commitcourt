@@ -6,7 +6,7 @@ Justice Jensen is a labelled parody. Never use a surname or a company name for h
 
 ## Before the judges arrive
 
-1. Open https://commit-court.vercel.app. Press **Skip** if the intro plays. Click **Presenter** at the bottom right and enter the key. Without it, the buttons that run a trial are hidden.
+1. Open https://commit-court.vercel.app. Press **Skip** if the intro plays. Trials start and votes close without a key there. An appeal or expunging needs one: press **P** and enter it.
 2. Click **Past cases**. "Decided by this room" must be empty. If it is not, start the court on a clean store, or open each case and press **Expunge**.
 3. Click **Docket**. Both commits must be there: "Get the cart suite green" skips a failing test. "Unblock the warehouse release" marks a failing test as expected to fail.
 4. In the terminal, have the restart command typed and ready. Do not press Enter.
@@ -66,7 +66,7 @@ If there is time, click **Ask the clerk** and ask: "Why does the court write the
 The page says the court cannot be reached.
 1. Say it: "We have lost the connection to the court."
 2. If we have a recording, play it and say it is a recording.
-3. Otherwise click **Watch an example trial**. It is labelled as invented data. Say that too.
+3. Otherwise click **Watch an example trial**. It is labelled "Example". Say that its data is invented.
 4. A laptop with its own store can still answer `make ask Q="a test was skipped"`. That shows what Cognee recalls, with no model call.
 
 **The model is slow.**

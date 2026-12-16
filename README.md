@@ -134,7 +134,8 @@ The server listens only on your own computer unless you change `COURT_HOST`. Bef
 | Who | Can do |
 |---|---|
 | Anyone who can reach the court | Watch, vote, and ask the clerk |
-| The presenter, with the key | Arraign a commit, close the vote, appeal, expunge |
+| Anyone on the live site | Start a trial and close the vote. The proxy adds the key on its side (`COURT_OPEN_KEY`), so it never reaches the browser |
+| The presenter, with the key | Appeal and expunge. Without `COURT_OPEN_KEY`, also start a trial and close the vote |
 
 - With neither `COURT_PRESENTER_KEY` nor `COURT_PROXY_SECRET` set, the court treats this as local development and blocks nobody. The spending limits still apply.
 - If `COURT_PROXY_SECRET` is set, the server only answers requests that carry that secret, and the server refuses to start unless the presenter key has 16 characters or more.

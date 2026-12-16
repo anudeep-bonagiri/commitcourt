@@ -60,7 +60,7 @@ We read the guard, the budget and the Vercel function as an attacker would and f
 
 ## Attacks that failed
 
-- Arraign, close, appeal and expunge need the presenter key. When the proxy secret is set, every request without it is refused.
+- Appeal and expunge need the presenter key. So do arraign and close, unless the site is opened with `COURT_OPEN_KEY`, as the live one is for the demo: then anyone can start a trial or close the vote, within the total spending limit. When the proxy secret is set, every request without it is refused.
 - Commit text goes into the page as text, never as HTML, and the page's content policy blocks inline scripts.
 - We found no request that returns a key, a setting or a file outside `web/` and the docket repository.
 

@@ -22,13 +22,13 @@ python3 -m http.server 8000 -d web
 | URL | What happens |
 |---|---|
 | `/` | Uses the live API. After 6 seconds of silence it says the court is switched off, or after 1.5 seconds on a screen that holds the presenter key. The last state stays on screen. It never switches to mock data by itself. It offers a button to an example trial after 10 seconds, or after 25 if a court was connected before. |
-| `/?mock=1` | Invented data from `mock.js`, labelled "Example trial, invented data". The label has a button to try a restart, and a link to the real court while one answers on this address. |
+| `/?mock=1` | Invented data from `mock.js`, labelled "Example". The label has a link to the real court while one answers on this address. |
 | `/?mock=1&example=1` | The same, but the first trial starts at once. "Watch an example trial" opens this. |
 | `/?api=http://localhost:9000` | A backend on another local port. Only localhost and 127.0.0.1 are accepted, and that backend needs CORS. |
 
 Phones cannot open `localhost`. Run the server on `0.0.0.0`, then open the court screen by the computer's network address. During a vote the screen then shows a QR code and the address.
 
-**Presenter key.** Arraign, close, appeal and expunge send an `X-Court-Key` header. Click "Presenter" at the bottom right and enter the key. It stays in `sessionStorage` for that tab. Without a key those controls are hidden. A 401 or 403 on one of those calls forgets the key and asks again. Mock mode needs no key.
+**Presenter key.** Arraign, close, appeal and expunge send an `X-Court-Key` header. Press P and enter the key. It stays in `sessionStorage` for that tab. Without a key those controls are hidden. A 401 or 403 on one of those calls forgets the key and asks again. Mock mode needs no key.
 
 The intro plays once per browser tab, when no trial is running. Open a new tab to see it again. Its 40 commits are part of the story, not a measurement.
 

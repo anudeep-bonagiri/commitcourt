@@ -142,10 +142,15 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 #vote-address:empty { display: none; }
 .how button, #vote-here { font-size: 20px; }
 
-#foot { background: rgba(33, 18, 9, .88); border-radius: 99px; padding: 4px 14px; }
+/* ---- a calmer room ---- */
+/* The people who vote are the jury, so the side bench is gone, and most seats stay empty
+   until somebody votes. The shelf shows only what this room decided. */
+.juror, .jury, .dust { display: none; }
+.seat:not(.regular):not(.up) { visibility: hidden; }
+.plank.sample { display: none; }
 
 /* ---- shelf ---- */
-.shelf { position: absolute; left: 1222px; top: 486px; width: 190px; height: 138px; background: #553315; border: 6px solid #754a24; border-radius: 12px; box-shadow: 0 8px 14px rgba(58, 28, 6, .35); }
+.shelf { position: absolute; left: 1222px; top: 549px; width: 190px; height: 75px; background: #553315; border: 6px solid #754a24; border-radius: 12px; box-shadow: 0 8px 14px rgba(58, 28, 6, .35); }
 .plank { height: 63px; display: flex; flex-direction: column; justify-content: flex-end; }
 .books { flex: 1; display: flex; align-items: flex-end; gap: 2px; padding: 0 5px; min-height: 0; }
 .plank small { background: #f4d58b; font-size: 13.5px; font-weight: 700; line-height: 19px; padding: 0 8px; border-radius: 5px; }
@@ -159,18 +164,14 @@ nav button:hover { background: none; text-decoration: underline; text-underline-
 .bare { font-size: 16px; color: #e8cfa6; align-self: center; }
 .shelf.proud, .shelf.searched { border-color: var(--gold); }
 
-#foot { position: absolute; z-index: 10; bottom: 4px; right: 24px; display: flex; align-items: baseline; gap: 18px; font-size: 15px; font-weight: 600; color: #f1ddbd; }
-#foot button { background: none; padding: 2px 0; color: #fff; text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
-body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-here { display: none !important; }
+body:not(.presenting) .needs-key, body:not(.running) .to-run, .running .visitor-only, .running #vote-here { display: none !important; }
 #vote-here { display: inline-block; color: var(--ink); }
 #intro { position: absolute; z-index: 9; left: -480px; right: -480px; top: 566px; height: 534px; padding: 34px 640px 0; background: var(--dark); color: #fff; text-align: center; }
 #intro p { font-size: 35px; font-weight: 700; line-height: 1.3; min-height: 150px; text-wrap: balance; }
 #intro button { font-size: 20px; color: var(--ink); margin-top: 20px; padding: 10px 28px; }
 .in-intro main { visibility: hidden; }
-#mock { position: fixed; z-index: 20; left: .8rem; bottom: .3rem; background: #c20069; color: #fff; padding: .45rem 1.1rem; border-radius: 99px; font-size: 1rem; font-weight: 700; }
-#mock b { margin-right: .3rem; }
+#mock { position: fixed; z-index: 20; left: .9rem; bottom: .7rem; color: #f1ddbd; font-size: .95rem; font-weight: 600; }
 #mock a { color: #fff; margin-left: .5rem; }
-#mock button { font-size: .9rem; color: var(--ink); padding: .2rem .8rem; margin-left: .5rem; }
 #mini { display: none; }
 /* A phone gets a plain page in place of the courtroom. */
 @media (max-width: 700px) {
@@ -191,8 +192,6 @@ body:not(.presenting) .needs-key, .presenting .visitor-only, .presenting #vote-h
   #mini-down { background: #fff; border-radius: 18px; box-shadow: 0 2px 14px rgba(74, 40, 12, .12); padding: 16px 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
   #mini .watch { display: block; margin: 0; background: none; color: var(--ink); text-align: center; }
   #mini .watch[hidden] { display: none; }
-  #mock { right: 9px; border-radius: 18px; font-size: 15px; padding: 8px 12px; }
-  #mock button { display: none; }
 }
 
 /* ---- dialog ---- */

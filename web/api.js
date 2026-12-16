@@ -74,6 +74,10 @@
     // Headers carry plain ASCII only.
     valid: (k) => /^[\x21-\x7e]{1,200}$/.test(k),
   };
+  // The public site can let anyone start a trial and close the vote. Its proxy says so.
+  Court.open = false;
+  const bigScreen = () => Boolean(document.getElementById("stage")) && matchMedia("(min-width: 701px)").matches;
+  Court.runsCourt = () => Court.presenter.has() || (Court.open && bigScreen());
 
   async function call(method, path, body, seconds) {
     if (isMock) return Court.mock.call(method, path, body);
@@ -90,6 +94,7 @@
         headers,
         body: body ? JSON.stringify(body) : undefined,
       });
+      if (res.ok) Court.open = res.headers.get("x-court-open") === "1";
       let data = null;
       try {
         data = await res.json();
@@ -131,7 +136,7 @@
     let told = false;
     // A phone that was asleep has not been listening, so its silence starts over.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && since && !told && !Court.presenter.has()) since = Date.now();
+      if (!document.hidden && since && !told && !Court.runsCourt()) since = Date.now();
     });
     return {
       asking() {
@@ -147,7 +152,7 @@
       silence() {
         if (!since) return null;
         const ms = Date.now() - since;
-        const limit = error && error.unreachable && Court.presenter.has() ? PRESENTER_MS : PATIENCE_MS;
+        const limit = error && error.unreachable && Court.runsCourt() ? PRESENTER_MS : PATIENCE_MS;
         if (ms < limit && !told) return null;
         if (!document.hidden) told = true;
         // An address that never was a court is not a court that is switched off.

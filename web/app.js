@@ -46,7 +46,7 @@
   }
   function skip() { [...skips].forEach((f) => f()); }
   // Space or a click on the stage: first finishes the speech, then moves to the next.
-  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally, .tabs, #foot, .chip, .shelf, a, button")) skip(); });
+  document.addEventListener("click", (ev) => { if (!ev.target.closest("dialog, nav, #tally, .tabs, .chip, .shelf, a, button")) skip(); });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Tab") byMouse = false;
     if (ev.code !== "Space" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -589,7 +589,7 @@
   }
 
   function docketButton(text) {
-    const b = el("button", "primary needs-key", text);
+    const b = el("button", "primary to-run", text);
     b.type = "button";
     b.addEventListener("click", openDocket);
     return b;
@@ -819,13 +819,14 @@
       Court.line.failed(err);
     }
     polling = false;
+    if (document.body.classList.contains("running") !== Court.runsCourt()) paintPresenter();
     if (next) apply(next);
     checkLine();
   }
   // While nobody answers, ask more often, so the court is back on screen at once.
   // The presenter's screen always does, to notice within 1.5 seconds that it stopped.
   setInterval(() => {
-    if (Date.now() - asked >= (Court.line.waiting() || Court.presenter.has() ? 500 : POLL_MS)) poll();
+    if (Date.now() - asked >= (Court.line.waiting() || Court.runsCourt() ? 500 : POLL_MS)) poll();
     checkLine();
   }, 250);
 
@@ -876,7 +877,7 @@
   async function openDocket() {
     const status = el("div");
     const list = el("ul", "rows");
-    openSheet("docket", Court.presenter.has() ? "The docket: who's first?" : "The docket", status, list);
+    openSheet("docket", Court.runsCourt() ? "The docket: who's first?" : "The docket", status, list);
     const data = await attempt([], status, "Fetching the commits.", api.docket);
     if (!data) return;
     const commits = data.commits || [];
@@ -889,7 +890,7 @@
       what.append(el("strong", "", c.subject), el("span", "dim", [c.sha.slice(0, 7), c.author,
         Number.isNaN(when.getTime()) ? c.date : when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
         c.checkpoint_id ? `checkpoint ${c.checkpoint_id}` : "no checkpoint"].join("  ·  ")));
-      const b = el("button", "primary needs-key", "Put on trial");
+      const b = el("button", "primary to-run", "Put on trial");
       b.type = "button";
       b.setAttribute("aria-label", `Put on trial: ${c.subject}`);
       buttons.push(b);
@@ -1054,7 +1055,7 @@
   }
 
   // ---------- presenter ----------
-  function paintPresenter() { document.body.classList.toggle("presenting", Court.presenter.has()); layout(); }
+  function paintPresenter() { document.body.classList.toggle("presenting", Court.presenter.has()); document.body.classList.toggle("running", Court.runsCourt()); layout(); }
   function openPresenter(problem) {
     paintPresenter();
     if (Court.isMock) { openSheet("presenter", "Presenter", el("p", "", "The example trial doesn't need a key.")); return; }
@@ -1088,7 +1089,20 @@
     openSheet("presenter", "Presenter", ...body);
     input.focus();
   }
-  $("open-presenter").addEventListener("click", openPresenter);
+  // The presenter's door has no button on the screen: press P, or open the page with #key=...
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key.toLowerCase() !== "p" || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (document.querySelector("dialog[open]") || ev.target.closest("input, textarea")) return;
+    ev.preventDefault();
+    openPresenter();
+  });
+  // What follows # never leaves the browser. It is taken out of the address at once.
+  function keyFromAddress() {
+    if (!location.hash.startsWith("#key=")) return;
+    const k = decodeURIComponent(location.hash.slice(5));
+    history.replaceState(null, "", location.pathname + location.search);
+    if (Court.presenter.valid(k)) Court.presenter.set(k);
+  }
 
   $("open-docket").addEventListener("click", openDocket);
   $("open-cases").addEventListener("click", openCases);
@@ -1182,11 +1196,7 @@
         document.head.append(s);
       });
       $("mock").hidden = false;
-      const offerCourt = async () => { $("leave-mock").hidden = !(await Court.courtHere()); };
-      offerCourt();
-      setInterval(offerCourt, 10000);
-      $("mock-restart").addEventListener("click", () => { Court.mock.restart(); complain({ unreachable: true }); poll(); });
-    }
+    } else keyFromAddress();
     document.querySelectorAll(".watch").forEach((n) => { n.href = EXAMPLE; });
     paintPresenter();
     await poll();

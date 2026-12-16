@@ -25,7 +25,7 @@ The room makes the law, the judge applies it:
 - An acquittal is no authority for a conviction: then the full trial runs.
 
 ## The judge
-The Honorable Justice Jensen, an affectionate parody of a chip-company chief executive: leather jacket over the robe, a glowing graphics card as the gavel. Warm, confident, keynote cadence, at most one joke per speech; the rule, the case and the vote always stated plainly. First name only: no surname, company, logo or real quote, nothing presented as fact about a real person, no jokes about ethnicity, accent, health or crime. The name comes from `data/court_rules.md`, the manner from the role prompt in `court/prompts.py`. The court screen and the README say: "Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone."
+The Honorable Justice Jensen, an affectionate parody of a chip-company chief executive: leather jacket over the robe, a glowing graphics card as the gavel. Warm, confident, keynote cadence, at most one joke per speech; the rule, the case and the vote always stated plainly. First name only: no surname, company, logo or real quote, nothing presented as fact about a real person, no jokes about ethnicity, accent, health or crime. The name comes from `data/court_rules.md`, the manner from the role prompt in `court/prompts.py`. The phone page and the README say: "Justice Jensen is a parody. The lines are written by AI. Not affiliated with or endorsed by anyone."
 
 ## Judging rubric
 Official statement: `docs/official-problem-statement.pdf`.

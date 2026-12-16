@@ -87,6 +87,18 @@ def test_forwards_to_a_stub_court_and_drops_forged_headers(stub_origin):
     assert answer["headers"]["cache-control"] == "no-store"
 
 
+def test_open_key_starts_trials_but_never_erases_or_leaks(stub_origin):
+    origin, seen, _ = stub_origin
+    key = uuid.uuid4().hex
+    for path in ("/api/arraign", "/api/close", "/api/appeal", "/api/expunge", "/api/vote"):
+        answer = call(origin, path, "POST", body="{}", COURT_OPEN_KEY=key)
+        assert key not in json.dumps(answer)
+        assert answer["headers"]["x-court-open"] == "1"
+    sent = {path: {k.lower(): v for k, v in headers.items()} for _, path, headers, _ in seen}
+    with_key = {path for path, headers in sent.items() if headers.get("x-court-key") == key}
+    assert with_key == {"/api/arraign", "/api/close"}
+
+
 def test_only_the_paths_of_the_contract(stub_origin):
     origin, seen, _ = stub_origin
     assert call(origin, "/api/docs")["status"] == 404

@@ -1,5 +1,7 @@
 // Forwards the court's API to the one machine that holds the key and the memory.
 // Settings on Vercel: COURT_ORIGIN (the tunnel's https address) and COURT_PROXY_SECRET.
+// With COURT_OPEN_KEY set, anyone may start a trial and close the vote: the key is added
+// here and never reaches the browser. Appeals and expunging still need the visitor's own key.
 
 const ALLOWED = {
   "/api/state": "GET",
@@ -12,6 +14,7 @@ const ALLOWED = {
   "/api/expunge": "POST",
   "/api/clerk": "POST",
 };
+const OPEN_TO_ALL = new Set(["/api/arraign", "/api/close"]);
 const PASSED_ON = ["content-type", "cookie", "x-court-key"];
 const PASSED_BACK = ["content-type", "retry-after"];
 const MAX_BODY = 8192;
@@ -63,6 +66,8 @@ async function forward(request) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  const openKey = process.env.COURT_OPEN_KEY;
+  if (openKey && OPEN_TO_ALL.has(path) && !headers.has("x-court-key")) headers.set("x-court-key", openKey);
   headers.set("x-court-proxy", secret);
   // Vercel overwrites these two, so a visitor cannot choose them.
   const client = request.headers.get("x-vercel-forwarded-for") || request.headers.get("x-real-ip") || "";
@@ -82,6 +87,7 @@ async function forward(request) {
       const value = answer.headers.get(name);
       if (value) back.set(name, value);
     }
+    if (openKey) back.set("x-court-open", "1");
     for (const cookie of answer.headers.getSetCookie()) back.append("set-cookie", cookie);
     return new Response(await answer.arrayBuffer(), { status: answer.status, headers: back });
   } catch {
