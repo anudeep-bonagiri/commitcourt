@@ -12,7 +12,9 @@ Justice Jensen is a parody. The lines are written by AI. Not affiliated with or 
 
 ## The problem
 
-AI agents write more commits than a team can read closely. When a team does settle something, like "we don't skip failing tests", the decision stays in one old review. The next reviewer starts the same argument again.
+AI agents write more commits than a team can read closely. On teams that use AI heavily, code review time is 91% higher ([Faros AI](https://www.faros.ai/blog/ai-productivity-paradox-report-2025), 1,255 teams, 2025). The Register put it this way in January: "[Most devs don't trust AI-generated code, but fail to check it anyway](https://www.theregister.com/2026/01/09/devs_ai_code/)".
+
+It gets worse when the same argument comes back. When a team does settle something, like "we don't skip failing tests", the decision stays in one old review. The next reviewer starts the same argument again.
 
 Searching for words doesn't fix that. In our sample repo, one agent skipped a test and another marked one as expected to fail. The words are different, but it's the same bad habit. So the court finds the rule by meaning, and then follows an exact link to the case the room decided.
 
@@ -62,9 +64,9 @@ Everything is in one Cognee dataset, `court`, stored on disk. There are two samp
 | improve | An appeal, which is one request with a reason and not a new vote, rates a case badly, lowers its weight and marks it overruled | The appeal fails and the case stays in force |
 | forget | A case is expunged, with its appeal and both lawyers' notes on it | A case nobody wants keeps deciding later commits |
 
-![The memory map: each item sits near others with a similar meaning, and the path the judge followed is lit](docs/images/memory-map.jpg)
+![The memory map in 3D, with x, y and z axes: each item floats at its place by meaning, with a line down to the floor](docs/images/memory-map.jpg)
 
-The map places every remembered item by its meaning. Solid lines are facts in the graph, and only those can convict. Dotted lines join items that are close in meaning and show what is related.
+Our first graph was flat and only showed who links to whom. This one places every remembered item by its meaning, so related things sit together. Solid lines are facts in the graph, and only those can convict. Dotted lines join items that are close in meaning and show what is related.
 
 Some details, for people who know Cognee:
 
@@ -158,7 +160,7 @@ If the price of the model is unknown, the court will not call it. Set `COURT_PRI
 
 ## Timing
 
-In one full demo through the public site, the vote opened after 10.9 seconds. The server was killed with `kill -9` and was back with the case in 5.1 seconds. The second commit got its ruling in 7.6 seconds, with no vote. Other runs were slower. All of them are in [docs/measurements.md](docs/measurements.md).
+In three full demos through the public site, the vote opened after 9.9 to 16.4 seconds. The server was killed with `kill -9` and was back with the case in 4.4 to 5.3 seconds. The second commit got its ruling in 5.8 to 7.6 seconds, with no vote. The rehearsals before that were slower. All of them are in [docs/measurements.md](docs/measurements.md).
 
 ## What it does not do
 
